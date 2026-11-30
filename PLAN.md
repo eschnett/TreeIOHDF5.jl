@@ -15,6 +15,7 @@
 - [Release 0.1.10](#release-0110)
 - [Release 0.1.11](#release-0111)
 - [Release for TreeAMR 0.3](#release-for-treeamr-03)
+- [Release for TreeAMR 0.3.1](#release-for-treeamr-031)
 
 ## Release 0.1.0
 
@@ -302,3 +303,13 @@ TreeAMR 0.3.0, with `[compat] TreeAMR = "=0.3.0"`.
    TreeIOHDF5 at `"0.1.0"` (TreeHydro, TreeWaveGR) need `"0.2"` to take
    it. *Done when* CI is green on GitHub and the package resolves from
    General.
+
+## Release for TreeAMR 0.3.1
+
+TreeAMR's M21, symmetries on patches: a forest of patches with faces of
+its own and turned glue entries is saved under the feature
+`patch_symmetry` ("A symmetry of the patches' own" in `CODE.md`), and
+`[compat] TreeAMR` appends `=0.3.1`.
+
+1. Tag and register 0.2.1 (Erik's). *Done when* CI is green on GitHub
+   and the package resolves from General with TreeAMR 0.3.1.
