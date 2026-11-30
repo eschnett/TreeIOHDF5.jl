@@ -87,7 +87,8 @@ const READ_VERSIONS = (1, 2)
 # refuses (`read_layout`). A file of cell and element sets only is what
 # it was, and lists neither.
 const FEATURES = ("brick", "rotating", "outflow", "symmetric_walls", "halfturn",
-                  "elements", "patches", "interpolated_glue", "closed_blocks")
+                  "elements", "patches", "interpolated_glue", "closed_blocks",
+                  "patch_symmetry")
 
 hasoutflow(forest::Forest) = any(f -> any(f), outflow_faces(forest))
 
@@ -95,10 +96,24 @@ hasoutflow(forest::Forest) = any(f -> any(f), outflow_faces(forest))
 # patches form's arguments back for such a forest only.
 haspatches(forest::Forest) = patch_keywords(forest) !== nothing
 
+# Whether a forest of patches has a symmetry of its own (TreeAMR's M21,
+# 0.3.1): faces its patches give kinds of their own (`mirror`, `outflow`),
+# or a turn, its glue entries' `turn` and the plane `rotating` or
+# `halfturn`. TreeAMR gives them back in `patch_keywords` only where the
+# forest has them, so a forest without, and every forest of TreeAMR 0.3.0,
+# writes what it wrote.
+function haspatchsymmetry(forest::Forest)
+    kw = patch_keywords(forest)
+    kw === nothing && return false
+    return haskey(first(kw.patches), :mirror) || haskey(kw, :rotating) ||
+           haskey(kw, :halfturn)
+end
+
 # The features a file over `forest` holding the field sets `sets` lists.
 features_of(forest::Forest, sets) =
     [haspatches(forest) ? "patches" : "brick";
      hasrotating(forest) ? [ishalfturn(forest) ? "halfturn" : "rotating"] : String[];
+     haspatchsymmetry(forest) ? ["patch_symmetry"] : String[];
      hasoutflow(forest) ? ["outflow"] : String[];
      any(((_, fs, _),) -> fs.P > 0, sets) ? ["elements"] : String[];
      any(((_, fs, _),) -> fs.glue === :interpolate, sets) ? ["interpolated_glue"] :
@@ -794,6 +809,23 @@ function write_patches(g, kw, ::Val{D}, ::Type{R}, F, limbs) where {D,R}
     write_array(g, "glue_from", Int64, (3, ng), Int64[e.from[i] for i in 1:3, e in kw.glue])
     write_array(g, "glue_to", Int64, (3, ng), Int64[e.to[i] for i in 1:3, e in kw.glue])
     write_array(g, "glue_map", Int64, (D, ng), Int64[e.map[a] for a in 1:D, e in kw.glue])
+    # A symmetry of the patches' own (TreeAMR's M21, the feature
+    # `patch_symmetry`): each patch's own face kinds, the mirror label of
+    # every face (0 for none) and its outflow flags, shaped as `reflecting`
+    # per patch; each glue column's turn; the turn's plane by its two
+    # mirror labels. Only what the forest has: the faces where a patch
+    # gives its own, the turns where there is a turn.
+    if haskey(first(kw.patches), :mirror)
+        write_array(g, "patch_mirror", Int64, (2, D, np),
+                    Int64[p.mirror[d][s] for s in 1:2, d in 1:D, p in kw.patches])
+        write_array(g, "patch_outflow", UInt8, (2, D, np),
+                    UInt8[p.outflow[d][s] for s in 1:2, d in 1:D, p in kw.patches])
+    end
+    for name in (:rotating, :halfturn)
+        haskey(kw, name) || continue
+        write_array(g, "glue_turn", Int64, (ng,), Int64[e.turn for e in kw.glue])
+        write_attribute(g, "patch_$name", Int64[getfield(kw, name)...])
+    end
     return nothing
 end
 
@@ -863,9 +895,15 @@ function read_forest(g, ::Val{D}, types, context, comm, version, features,
     # The patches form refuses a seam with its reason, as it would a
     # caller's, so a damaged file with both is refused by the forest.
     if patched
-        patches, glue = read_patches(g, Val(D), R, F, limbs, note)
-        return Forest{R}(patches; N=N, glue=glue, faces..., rotating=rotating,
-                         halfturn=halfturn, leaves=leaves, comm=comm)
+        patches, glue, turn = read_patches(g, Val(D), R, F, limbs, note,
+                                           "patch_symmetry" in features)
+        # A turn on patches (TreeAMR's M21) is the patches form's
+        # `rotating` or `halfturn`, by labels; with a seam's too, which no
+        # forest of patches has, the forest refuses the pair.
+        return Forest{R}(patches; N=N, glue=glue, faces...,
+                         rotating=get(turn, :rotating, rotating),
+                         halfturn=get(turn, :halfturn, halfturn),
+                         leaves=leaves, comm=comm)
     end
     roots = read_attribute(g, "roots")
     (roots isa AbstractVector{<:Integer} && length(roots) == D) || throw(ArgumentError(
@@ -885,7 +923,8 @@ end
 # the patches form of `Forest`. Only their shapes and types are checked
 # here; what they say — roots, extents, faces, maps, that every gluing is
 # listed both ways — is checked by the forest, as a caller's would be.
-function read_patches(g, ::Val{D}, ::Type{R}, F, limbs, note) where {D,R}
+function read_patches(g, ::Val{D}, ::Type{R}, F, limbs, note,
+                      symmetric::Bool=false) where {D,R}
     for name in ("patch_roots", "patch_extents", "glue_from", "glue_to", "glue_map")
         haskey(g, name) || throw(ArgumentError(
             "the forest is made of patches, but has no `$name` dataset, which every " *
@@ -905,7 +944,56 @@ function read_patches(g, ::Val{D}, ::Type{R}, F, limbs, note) where {D,R}
     glue = [(from=ntuple(i -> Int(from[i, j]), 3), to=ntuple(i -> Int(to[i, j]), 3),
              map=ntuple(a -> Int(maps[a, j]), D))
             for j in 1:ng]
-    return patches, glue
+    # A symmetry of the patches' own (TreeAMR's M21): its datasets and the
+    # feature go together, and what they say is the forest's to check.
+    names = ("patch_mirror", "patch_outflow", "glue_turn")
+    attrs = ("patch_rotating", "patch_halfturn")
+    if !symmetric
+        if !any(n -> haskey(g, n), names) && !any(n -> hasattr(g, n), attrs)
+            return patches, glue, (;)
+        end
+        throw(ArgumentError(
+            "the forest's patches have faces or turns of their own (`patch_mirror`, " *
+            "`glue_turn` and the like), but the file does not list the feature " *
+            "\"patch_symmetry\", which every file with them lists so that a reader " *
+            "that does not know them refuses the file: the file is damaged. " * note))
+    end
+    if haskey(g, "patch_mirror") || haskey(g, "patch_outflow")
+        all(n -> haskey(g, n), names[1:2]) || throw(ArgumentError(
+            "the file has one of `patch_mirror` and `patch_outflow` and not the other, " *
+            "which every file with a patch's own faces stores together: the file is " *
+            "damaged. " * note))
+        mirror = read_array(g["patch_mirror"], Int64, (2, D, np), "the patches' mirrors",
+                            note)
+        outflow = read_array(g["patch_outflow"], UInt8, (2, D, np),
+                             "the patches' outflow faces", note)
+        patches = [merge(patches[p],
+                         (mirror=ntuple(d -> (Int(mirror[1, d, p]), Int(mirror[2, d, p])), D),
+                          outflow=ntuple(d -> (outflow[1, d, p] == 1, outflow[2, d, p] == 1),
+                                         D)))
+                   for p in 1:np]
+    end
+    turned = [a for a in attrs if hasattr(g, a)]
+    length(turned) <= 1 || throw(ArgumentError(
+        "the forest of patches has both `patch_rotating` and `patch_halfturn`: a forest " *
+        "has one turn, and the file is damaged. " * note))
+    haskey(g, "glue_turn") == !isempty(turned) || throw(ArgumentError(
+        "the file has one of `glue_turn` and the turn's plane (`patch_rotating` or " *
+        "`patch_halfturn`) and not the other, which every file with a turn on " *
+        "patches stores together: the file is damaged. " * note))
+    !haskey(g, "patch_mirror") && isempty(turned) && throw(ArgumentError(
+        "the file lists the feature \"patch_symmetry\", but its forest has neither a " *
+        "patch's own faces nor a turn: the file is damaged. " * note))
+    isempty(turned) && return patches, glue, (;)
+    turns = read_array(g["glue_turn"], Int64, (ng,), "the glue's turns", note)
+    glue = [merge(e, (turn=Int(turns[j]),)) for (j, e) in enumerate(glue)]
+    plane = read_attribute(g, only(turned))
+    (plane isa AbstractVector{<:Integer} && length(plane) == 2) || throw(ArgumentError(
+        "the turn's plane, $(repr(plane)), is not a pair of mirror labels: the file is " *
+        "damaged. " * note))
+    turn = only(turned) == "patch_rotating" ? (rotating=(Int(plane[1]), Int(plane[2])),) :
+           (halfturn=(Int(plane[1]), Int(plane[2])),)
+    return patches, glue, turn
 end
 
 # The rotating seam's pair (M12), or the half turn's (TreeAMR's M14), as

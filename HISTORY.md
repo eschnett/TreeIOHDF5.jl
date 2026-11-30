@@ -14,6 +14,7 @@ records are in
 - [The split from TreeAMR](#the-split-from-treeamr)
 - [The Julia floor](#the-julia-floor)
 - [Checkpoint and restart](#checkpoint-and-restart)
+  - [M21: a symmetry of the patches' own](#m21-a-symmetry-of-the-patches-own)
   - [M20: the appendix](#m20-the-appendix)
 - [Checkpoints over MPI](#checkpoints-over-mpi)
   - [Parallel checkpoints](#parallel-checkpoints)
@@ -149,6 +150,22 @@ type names, which ties a file to the definitions that wrote it, and
 because it has no MPI.
 
 M9a left open (2026-09-29) the parallel I/O design for M7: one shared file, as the version-1 layout allows, against one file per I/O process plus a wrapper file, to be benchmarked on Symmetry and other HPC systems first. Decided 2026-10-01 with Erik: the shared file, with its throughput on a cluster file system to be measured in M7's step 6. Measured there, 2026-10-02: on BeeGFS the shared file lost data between nodes until ROMIO's read-modify-write was turned off, and did not get faster with nodes; it was replaced by one file per I/O process with an index file, decided that day with Erik. The missing-filter refusal was found on 2026-09-29, measuring M9a.
+
+### M21: a symmetry of the patches' own
+
+TreeAMR 0.3.1 (its M21, 2026-11-30) gave a forest of patches faces of its
+own and turned glue entries, and `patch_keywords` new fields. TreeAMR was
+released before this package was tested against it; with `[compat]
+TreeAMR = "=0.3.0"` that was safe, since nothing installed the two
+together, but merely appending `=0.3.1` would have saved such a forest
+without its symmetry. 0.2.1 adds the feature `patch_symmetry`, its own
+attribute for the turn's plane rather than the brick's `rotating`, and
+appends `=0.3.1`. The suite passes against both TreeAMR 0.3.0 and 0.3.1;
+the round trips of a quarter turn as glue entries (2D, and 3D under a
+patch's own mirror), a half turn, and two swapped patches with mirror and
+outflow faces of their own are bit for bit in the forest's arguments,
+its digest and the fill, and each damaged file is refused with its
+reason.
 
 ### M20: the appendix
 

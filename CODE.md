@@ -125,7 +125,7 @@ what cannot be recomputed, and nothing else:
 
 | Item | Handling | Why |
 |---|---|---|
-| Forest: `D`, the geometry type, `roots`, `periodic`, `reflecting`, `outflow`, `rotating` or `halfturn`, `extents` (bitwise, in the geometry type), `N`; for a forest of patches, each patch's roots and extents and the glue in place of `roots`, `periodic` and `extents` | saved | the inputs the forest was built from |
+| Forest: `D`, the geometry type, `roots`, `periodic`, `reflecting`, `outflow`, `rotating` or `halfturn`, `extents` (bitwise, in the geometry type), `N`; for a forest of patches, each patch's roots and extents and the glue in place of `roots`, `periodic` and `extents`, and a symmetry of the patches' own (each patch's mirror labels and outflow faces, each glue column's turn, the turn's plane) | saved | the inputs the forest was built from |
 | Forest: the leaf list | saved | the only record of the mesh's history |
 | Forest: `generation` | not saved | a staleness counter, meaningless in another process |
 | Field set: element type, `nvars`, `G`, `centering`, `P`, `glue`, `parity`, `rotation` | saved | its layout |
@@ -470,6 +470,40 @@ datasets beside the leaf columns:
   a version that only a file over patches carries would say what the
   feature already says. `connectivity` was a tagged record from the
   start for this ("Multi-block" below).
+
+**A symmetry of the patches' own** (TreeAMR's M21, from TreeAMR 0.3.1;
+no format bump). A forest of patches may give its patches faces of their
+own, a reflecting face with its mirror label or an outflow face, and
+may glue faces by a turn, its glue entries' `turn` and the forest's
+`rotating` or `halfturn` naming the turn's plane by mirror labels
+(TreeAMR's "Symmetries on patches"). `patch_keywords` gives them back
+where the forest has them, and they are saved beside the patches, under
+the feature `patch_symmetry`:
+
+    forest/              attrs: … [, patch_rotating Int64[2] |
+                                    patch_halfturn Int64[2]]
+      patch_mirror       Int64[2, D, npatches]  the mirror label of each
+                                                face (lo, hi), 0 for none
+      patch_outflow      UInt8[2, D, npatches]  each face's outflow flag
+      glue_turn          Int64[nglue]           each glue column's turn
+
+- **Only what the forest has.** The faces come as a pair, where some
+  patch gives faces of its own; the turns and the plane as a pair, where
+  the forest has a turn. A forest without either, and every forest of
+  TreeAMR 0.3.0, writes the file it wrote, without the feature.
+- **The datasets and the feature go together**, and each pair goes
+  together: a file with one and not the other is refused as damaged, as
+  is a file listing the feature with neither. A reader from before 0.2.1
+  does not know `patch_symmetry` and refuses the file by it, where it
+  would otherwise build the forest without its symmetry: its mirror
+  planes outer faces, its seams plain copies.
+- **Checked by the forest.** The load passes the faces, the turns and
+  the plane to `Forest{R}(patches; glue, rotating | halfturn, …)`, so a
+  label out of range, a turn not reversed by its inverse or a plane with
+  no turned entry is refused with the forest's own reason. The plane is
+  its own attribute, not the brick's `rotating` or `halfturn`, since it
+  names mirror labels, not dimensions, and the brick's feature would
+  have an older reader build a seam from it.
 
 **Sets interpolated across a glue** (no format bump). A field set built
 with `glue = :interpolate` over a forest of patches (TreeAMR's M20) fills

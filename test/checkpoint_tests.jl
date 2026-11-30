@@ -1193,6 +1193,114 @@ const PATCH_CASES = [
     end
 end
 
+# A symmetry of the patches' own (TreeAMR's M21, from TreeAMR 0.3.1): the
+# cases, each a name, a forest and a field set over it. A brick's quarter
+# and half turn written as turned glue entries of the one patch it is, the
+# quarter turn's under the patch's own mirror at the low face of axis 3;
+# and two patches swapped across their glue, each with its own mirror and
+# outflow faces, under labels that are not the logical dimensions.
+function turned_patch(kind; D=2)
+    roots = ntuple(_ -> 2, D)
+    if kind === :quarter
+        σ = ntuple(e -> e == 1 ? -2 : e == 2 ? 1 : e, D)
+        τ = ntuple(e -> e == 1 ? 2 : e == 2 ? -1 : e, D)
+        glue = [(from=(1, 1, 1), to=(1, 2, 1), map=σ, turn=1),
+                (from=(1, 2, 1), to=(1, 1, 1), map=τ, turn=3)]
+        mirror = ntuple(d -> d == 3 ? (3, 0) : (0, 0), D)
+        forest = Forest([(roots=roots, mirror=mirror)]; N=4, glue=glue, rotating=(1, 2))
+        parity = [ntuple(d -> d == 3 ? OddParity : EvenParity, D), ntuple(_ -> EvenParity, D),
+                  ntuple(_ -> EvenParity, D)]
+        kw = D == 3 ? (rotation=(1, -3, 2), parity=parity) : (rotation=(1, -3, 2),)
+    else
+        glue = [(from=(1, 1, 1), to=(1, 1, 1), map=ntuple(e -> e <= 2 ? -e : e, D), turn=2)]
+        forest = Forest([(roots=roots,)]; N=4, glue=glue, halfturn=(1, 2))
+        kw = (halfturn=(1, -2, -3),)
+    end
+    refine!(forest, forest.leaves[1])
+    balance!(forest)
+    return forest, FieldSet(forest, 3; G=1, centering=vertexcentered(D), kw...)
+end
+function mirrored_pair()
+    patches = [(roots=(2, 2), mirror=((0, 0), (2, 0)), outflow=((false, false), (false, true))),
+               (roots=(2, 2), mirror=((2, 0), (0, 0)), outflow=((false, true), (false, false)))]
+    forest = Forest(patches; N=4, glue=glue_both((1, 1, 2), (2, 2, 1), (2, 1)))
+    refine_first!(forest)
+    return forest, FieldSet(forest, 2; G=1, centering=vertexcentered(2),
+                            parity=[(EvenParity, EvenParity), (EvenParity, OddParity)])
+end
+const SYMMETRIC_PATCH_CASES = [("a quarter turn as a turned glue, 2D", () -> turned_patch(:quarter)),
+                               ("a quarter turn under a patch's own mirror, 3D",
+                                () -> turned_patch(:quarter; D=3)),
+                               ("a half turn as a turned glue", () -> turned_patch(:half)),
+                               ("two patches with mirror and outflow faces of their own",
+                                mirrored_pair)]
+
+@testset "A forest of patches with a symmetry of its own round-trips: $name" for
+        (name, build) in SYMMETRIC_PATCH_CASES
+    # The failure: a symmetric forest of patches back without its patches'
+    # own faces, its glue's turns or its turn's plane — a forest that builds,
+    # but fills its symmetry planes as outer faces and its seams as plain
+    # copies. So the patches form's arguments, the digest and the fills of
+    # the saved and the loaded set are compared exactly, and the file lists
+    # `patch_symmetry`. TreeAMR 0.3.0 has no such forest.
+    pkgversion(TreeAMR) >= v"0.3.1" || return
+    forest, fs = build()
+    D = length(forest.roots)
+    f = WithPatch((x, p, v) -> v + p / 3 + x[1] / 5 - x[D]^2 / 7 + x[1] * x[D] / 11)
+    hook = boundary_by_coordinates(f)
+    fill_by_coordinates!(f, fs)
+    path = joinpath(mktempdir(), "symmetric.h5")
+    save_checkpoint(path, forest; fieldsets=("u" => fs,), application="Symmetric" => 1)
+    @test "patch_symmetry" in file_features(path)
+    ck = load_checkpoint(path)
+    @test TreeAMR.patch_keywords(ck.forest) == TreeAMR.patch_keywords(forest)
+    @test ck.forest.leaves == forest.leaves
+    digest, digest′ = (TreeAMR.ForestDigest(x, UInt(0), false) for x in (forest, ck.forest))
+    @test digest′.brick == digest.brick
+    back = ck.fieldsets["u"].fieldset
+    @test bytes(back.work) == bytes(fs.work)
+    fill_ghosts!(fs, GhostSchedule(fs, PATCH_OPS); boundary=hook)
+    fill_ghosts!(back, GhostSchedule(back, PATCH_OPS); boundary=hook)
+    @test bytes(back.work) == bytes(fs.work)
+end
+
+@testset "A file whose patches' symmetry is hidden or damaged is refused, saying why" begin
+    # The failure: a symmetric forest of patches read as one without its
+    # symmetry, by a reader that does not know the feature or from a file
+    # that lost part of it. Each refusal names what is missing.
+    pkgversion(TreeAMR) >= v"0.3.1" || return
+    forest, fs = turned_patch(:quarter; D=3)
+    fill_by_coordinates!(WithPatch((x, p, v) -> p + x[1]), fs)
+    dir = mktempdir()
+    path = joinpath(dir, "symmetric.h5")
+    save_checkpoint(path, forest; fieldsets=("u" => fs,), application="Symmetric" => 1)
+    @test "patch_symmetry" in TreeIOHDF5.FEATURES
+    unlisted = edited_copy(path, "unlisted.h5") do file
+        replace_attribute!(file["TreeAMR.jl"], "features",
+                           filter(!=("patch_symmetry"), file_features(path)))
+    end
+    @test_throws "does not list the feature \"patch_symmetry\"" load_checkpoint(unlisted)
+    for (name, what) in (("glue_turn", "one of `glue_turn`"),
+                         ("patch_outflow", "one of `patch_mirror` and `patch_outflow`"))
+        missing = edited_copy(path, "missing.h5") do file
+            delete_object(file["TreeAMR.jl/forest"], name)
+        end
+        @test_throws what load_checkpoint(missing)
+    end
+    noplane = edited_copy(path, "noplane.h5") do file
+        delete_attribute(file["TreeAMR.jl/forest"], "patch_rotating")
+    end
+    @test_throws "one of `glue_turn`" load_checkpoint(noplane)
+    # What the turns say is the forest's to check, with its own reasons.
+    unturned = edited_copy(path, "unturned.h5") do file
+        g = file["TreeAMR.jl/forest"]
+        turns = read(g["glue_turn"])
+        delete_object(g, "glue_turn")
+        g["glue_turn"] = [turns[1], turns[1]]
+    end
+    @test_throws "turned by -r" load_checkpoint(unturned)
+end
+
 @testset "A file over patches that hides or damages its glue is refused, saying why" begin
     # The failure: a file over patches read by a reader that does not know
     # them, which would build some brick or fail without saying why; or a
