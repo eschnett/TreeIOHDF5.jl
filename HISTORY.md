@@ -14,6 +14,7 @@ records are in
 - [The split from TreeAMR](#the-split-from-treeamr)
 - [The Julia floor](#the-julia-floor)
 - [Checkpoint and restart](#checkpoint-and-restart)
+  - [Every stored state unified](#every-stored-state-unified)
   - [M21: a symmetry of the patches' own](#m21-a-symmetry-of-the-patches-own)
   - [M20: the appendix](#m20-the-appendix)
 - [Checkpoints over MPI](#checkpoints-over-mpi)
@@ -150,6 +151,26 @@ type names, which ties a file to the definitions that wrote it, and
 because it has no MPI.
 
 M9a left open (2026-09-29) the parallel I/O design for M7: one shared file, as the version-1 layout allows, against one file per I/O process plus a wrapper file, to be benchmarked on Symmetry and other HPC systems first. Decided 2026-10-01 with Erik: the shared file, with its throughput on a cluster file system to be measured in M7's step 6. Measured there, 2026-10-02: on BeeGFS the shared file lost data between nodes until ROMIO's read-modify-write was turned off, and did not get faster with nodes; it was replaced by one file per I/O process with an index file, decided that day with Erik. The missing-filter refusal was found on 2026-09-29, measuring M9a.
+
+### Every stored state unified
+
+TreeAMR 0.3.3 (2026-12-01) made it a rule that every state an
+application stores is unified (Erik's decision that day): each
+right-hand side ends with `unify!(du, …)`, and a regridded state is
+filled with the new schedule before it is gathered; `isunified` checks
+it. The library needed no change, since a checkpoint stores and loads
+the state bit for bit. Its tests did not follow the rule: the quadrant's
+and the MPI workload's right-hand sides did not unify, the chunked
+drivers saved the working array straight from `regrid!`, and the
+`name => fs` form was documented as right for a working array from
+`fill_by_coordinates!` or `regrid!`, neither of which is unified on a
+set with a vertex-like dimension. 0.2.2 brings them under the rule and
+checks with `isunified` that a restart's state loads unified, serially
+and at every rank count. The compat entry became `=0.3.3` alone, not
+appended to (Erik, 2026-12-01): the suite calls `isunified`, which
+earlier versions lack, and only versions the suite runs against are
+listed; a user of TreeAMR 0.3.0 to 0.3.2 keeps TreeIOHDF5 0.2.1, which
+0.2.2 adds no library code to.
 
 ### M21: a symmetry of the patches' own
 

@@ -119,6 +119,7 @@ end
     for name in ("restarted", "restarted-filtered", "restarted-node")
         @test words("C $name loaded")[4:5] == saved
         @test words("C $name continued")[4:5] == uninterrupted
+        @test words("C $name unified")[4] == "true"     # saved unified, loaded so
     end
     leaves = words("C mesh")
     @test leaves[3] != leaves[5]
@@ -129,6 +130,7 @@ end
     # fills to what was filled, and so does the single leaf's.
     qsaved = words("QC saved")[3:5]
     @test words("QC loaded")[3:5] == qsaved
+    @test words("QC unified")[3] == "true"
     @test words("QC refilled")[3:5] == words("Q2 refilled")[3:5]
     @test words("QE2 checkpoint")[3:4] == ["1", "true"]
     # The element set beside a cell set (M16): the checkpoint loads the
@@ -167,11 +169,13 @@ end
         for suffix in ("", "-filtered", "-node")
             @test digests_of(hashes, "# C-n$from$suffix at $at loaded") == saved
             @test digests_of(hashes, "# C-n$from$suffix at $at continued") == uninterrupted
+            @test "# C-n$from$suffix at $at unified true" in hashes
         end
         c1 = filter(startswith("# C1-n$from at $at loaded "), hashes)
         @test length(c1) == 1 && split(only(c1))[end] == words("C1 saved")[3]
         qc = filter(startswith("# QC-n$from at $at loaded "), hashes)
         @test length(qc) == 1 && split(only(qc))[(end - 2):end] == qsaved
+        @test "# QC-n$from at $at unified true" in hashes
         ec = filter(startswith("# EC-n$from at $at loaded "), hashes)
         @test length(ec) == 1 && split(only(ec))[(end - 2):end] == ["3"; esaved]
         pc = filter(startswith("# PC-n$from at $at loaded "), hashes)

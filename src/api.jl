@@ -28,9 +28,14 @@ run began it with. Put `t`, the chunk index and any other run state in
   form: after `solve` the working array holds whatever the last
   right-hand side scattered, which is a stage, not the solution.
   `name => fs` gathers the owned points from `fs.work` into a fresh
-  state vector first, which is right for a set whose working array is
-  current by construction — one filled by `fill_by_coordinates!`,
-  or one just moved by `regrid!`. Every set must be over
+  state vector first, which is right for a set whose working array was
+  just filled by `fill_ghosts!`: after `adapt_to_initial_data!`, or after
+  a `regrid!`, the rebuilt schedule and the fill that follows it. Every
+  state an application stores is unified (TreeAMR's `unify!`), and a
+  working array straight from `fill_by_coordinates!` or `regrid!` is not
+  where a set has a vertex-like dimension: its copies of a shared point
+  are as the formula or the transfer left them. A checkpoint stores what
+  it is given, unified or not, and unifies nothing. Every set must be over
   `forest` itself (`===`), as for `regrid!`, and `u` must be its state
   vector: of its element type, of `statelength``(fs)` entries,
   on its backend. Scratch sets — fluxes, primitives — are left out;
@@ -194,7 +199,9 @@ objects. Returns a NamedTuple with
 - `fieldsets` — a `Dict{String,Any}` from each loaded name to
   `(; fieldset, state)`: a new `FieldSet` on `backend` and its
   state vector, allocated by `statevector`, so first touched by
-  the block owners, and read into. The owned points are scattered into
+  the block owners, and read into. The state is the saved one bit for
+  bit, so a state saved unified comes back unified, at any rank count.
+  The owned points are scattered into
   the working array; its ghosts and shared planes are **not** filled,
   and are zero until the caller's `fill_ghosts!(fs, GhostSchedule(fs,
   ops); boundary)`, since the operators and the hook are the

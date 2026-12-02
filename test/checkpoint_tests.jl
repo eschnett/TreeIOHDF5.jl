@@ -196,12 +196,17 @@ function pulse_chunk(run, P)
     fill_ghosts!(fs, schedule)
     if regrid!(forest, fs => schedule; flags=pulse_flags(fs, P), buffer=P.buffer)
         schedule = GhostSchedule(fs, P.ops)
+        # Unified, as every stored state is: a regrid leaves the copies of
+        # a shared point as the transfer left them, and the fill with the
+        # new schedule makes them one value (TreeAMR's `regrid!` recipe).
+        fill_ghosts!(fs, schedule)
     end
     return (; forest, fs, schedule, t=stop, chunk=chunk + 1)
 end
 
-# The saved form: the bare field set, whose working array `regrid!` has
-# just filled, so that the owned points are what the next chunk gathers.
+# The saved form: the bare field set, whose working array was just filled,
+# after the solve and after a regrid, so that its owned points are the
+# unified state the next chunk gathers.
 pulse_save(path, run) =
     save_checkpoint(path, run.forest; fieldsets=("pulse" => run.fs,),
                     application="PulseRestart" => 1,
@@ -327,9 +332,11 @@ end
     gather!(u′, fs′)
     @test length(u′) == length(u)
     @test bytes(u′) == bytes(u)
+    # Every stored state is unified, the restarted run's too.
+    @test isunified(u′, fs′, field === :fs ? resumed.schedule : resumed.p.schedule)
 end
 
-# --- rotating forests (M12) ----------------------------------------------------
+# --- rotating forests (M12)----------------------------------------------------
 
 # A rotating quadrant with a symmetric set — a scalar and a vector, which
 # the seam turns into themselves — and a `RotationPair` of face-centered
@@ -450,6 +457,9 @@ function quadrant_rhs!(du, u, q, t)
     fill_ghosts!(p.fs, p.schedule; boundary=q.hook)
     map_blocks!(wave_rhs_kernel!, p.fs, statearray(du, p.fs), p.fs.work, p.spacings,
                 p.valD, p.valG)
+    # Ends with `unify!(du, …)`, as every right-hand side does, so that the
+    # state stays unified (TreeAMR's "Copies in a state").
+    unify!(du, p.fs, p.schedule)
     return nothing
 end
 
@@ -459,6 +469,15 @@ function quadrant_run(forest, fs, pair, t, chunk, P)
     return (; forest, fs, pair, schedule=GhostSchedule(fs, P.ops),
             pairschedules=(GhostSchedule(pair.a, P.ops), GhostSchedule(pair.b, P.ops)),
             hook, t, chunk)
+end
+
+# The stored states unified, as every one is: after the initial data and
+# after each regrid, which leaves the copies of a shared point as the
+# transfer left them, a fill with the run's schedules.
+function quadrant_unify!(run)
+    fill_ghosts!(run.fs, run.schedule; boundary=run.hook)
+    fill_ghosts!(run.pair, run.pairschedules; boundary=run.hook)
+    return run
 end
 
 function quadrant_start(P)
@@ -477,7 +496,7 @@ function quadrant_start(P)
     fill_by_coordinates!(quadrant_pair, a)
     fill_by_coordinates!((x, v) -> covariant_vector(x[1], x[2], 1)[2], b)
     pair = RotationPair(a, b)
-    return quadrant_run(forest, fs, pair, 0.0, 0, P)
+    return quadrant_unify!(quadrant_run(forest, fs, pair, 0.0, 0, P))
 end
 
 function quadrant_chunk(run, P)
@@ -494,7 +513,7 @@ function quadrant_chunk(run, P)
     fill_ghosts!(fs, schedule; boundary=hook)
     regrid!(forest, (fs => schedule, pair => pairschedules); flags=pulse_flags(fs, P),
             buffer=P.buffer, boundary=hook)
-    return quadrant_run(forest, fs, pair, stop, chunk + 1, P)
+    return quadrant_unify!(quadrant_run(forest, fs, pair, stop, chunk + 1, P))
 end
 
 quadrant_save(path, run) =
@@ -535,6 +554,62 @@ end
         gather!(u′, y)
         @test bytes(u′) == bytes(u)
     end
+    # Every stored state is unified, the restarted run's too, the pair's
+    # as a pair.
+    u′ = statevector(resumed.fs)
+    gather!(u′, resumed.fs)
+    @test isunified(u′, resumed.fs, resumed.schedule)
+    sets = (resumed.pair.a, resumed.pair.b)
+    w′ = statevector(sets)
+    gather!(w′, sets)
+    @test isunified(w′, resumed.pair, resumed.pairschedules)
+end
+
+@testset "A unified state comes back unified, and one that is not comes back as it was" begin
+    # The failure: a load that unifies, or a save that loses a copy's
+    # bits, either of which would make a restart differ from the run it
+    # continues. A checkpoint stores what it is given: the rotating
+    # quadrant after a chunk (copies across the seam, on refined blocks,
+    # a pair's turned ones), and the same states with every point moved
+    # by a few ulp, which leaves no copy its primary's.
+    P = QUADRANT
+    run = quadrant_chunk(quadrant_start(P), P)
+    sets = (run.pair.a, run.pair.b)
+    u, w = statevector(run.fs), statevector(sets)
+    gather!(u, run.fs)
+    gather!(w, sets)
+    rng = MersenneTwister(21)
+    moved(x) = map(y -> y + rand(rng, 1:4) * eps(max(abs(y), 1.0)), x)
+    v, z = moved(u), moved(w)
+    @test isunified(u, run.fs, run.schedule)
+    @test isunified(w, run.pair, run.pairschedules)
+    @test !isunified(v, run.fs, run.schedule)               # the controls
+    @test !isunified(z, run.pair, run.pairschedules)
+    wa, wb = collect(stateview(w, sets, 1)), collect(stateview(w, sets, 2))
+    za, zb = collect(stateview(z, sets, 1)), collect(stateview(z, sets, 2))
+    path = joinpath(mktempdir(), "unified.h5")
+    save_checkpoint(path, run.forest;
+                    fieldsets=("u" => (run.fs, u), "a" => (run.pair.a, wa),
+                               "b" => (run.pair.b, wb), "v" => (run.fs, v),
+                               "za" => (run.pair.a, za), "zb" => (run.pair.b, zb)),
+                    application="Unified" => 1, sync=false)
+    ck = load_checkpoint(path)
+    state(name) = ck.fieldsets[name].state
+    set(name) = ck.fieldsets[name].fieldset
+    pair = RotationPair(set("a"), set("b"))
+    scheds = (GhostSchedule(pair.a, P.ops), GhostSchedule(pair.b, P.ops))
+    schedule = GhostSchedule(set("u"), P.ops)
+    @test bytes(state("u")) == bytes(u)
+    @test bytes(state("v")) == bytes(v)
+    @test isunified(state("u"), set("u"), schedule)
+    @test !isunified(state("v"), set("v"), GhostSchedule(set("v"), P.ops))
+    w′ = vcat(state("a"), state("b"))           # the pair's layout, serially
+    z′ = vcat(state("za"), state("zb"))
+    @test bytes(w′) == bytes(w)
+    @test bytes(z′) == bytes(z)
+    @test isunified(w′, pair, scheds)
+    @test !isunified(z′, RotationPair(set("za"), set("zb")),
+                     (GhostSchedule(set("za"), P.ops), GhostSchedule(set("zb"), P.ops)))
 end
 
 @testset "An outflow file lists its feature, and one that hides it is refused" begin
@@ -951,7 +1026,10 @@ function halfplane_chunk(run, P)
     fill_ghosts!(fs, schedule; boundary=hook)
     regrid!(forest, fs => schedule; flags=pulse_flags(fs, P), buffer=P.buffer,
             boundary=hook)
-    return halfplane_run(forest, fs, stop, chunk + 1, P)
+    # Unified after the regrid, as in `quadrant_unify!`.
+    run = halfplane_run(forest, fs, stop, chunk + 1, P)
+    fill_ghosts!(run.fs, run.schedule; boundary=run.hook)
+    return run
 end
 
 halfplane_save(path, run) =
