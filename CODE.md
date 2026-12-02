@@ -149,6 +149,20 @@ so there is no hidden mesh state to lose. (Parthenon, by contrast,
 warns that an AMR run restarted without its per-block derefinement
 counters may not be bitwise exact.)
 
+**Copies in a stored state**. Every state an application stores is
+unified, every copy of a shared point holding its primary's value
+(TreeAMR 0.3.3, "Copies in a state" under "Closed blocks" in TreeAMR's
+`CODE.md`): each right-hand side ends with `unify!(du, …)`, and initial
+data and a regridded state are unified by a fill before they are
+gathered. A checkpoint stores the state vector it is given bit for bit
+and unifies nothing — it holds no schedule, and a load that changed a
+copy would make the restart differ from the run it continues — so a
+state saved unified loads unified, at any rank count, and one that is
+not loads as it was. Which of the two is saved is the application's
+business; the tests of the format store arbitrary, pseudorandom data on
+purpose, and the restarts store unified states and check them with
+`isunified`.
+
 **File layout, format version 1** (read by every later version — version 2, the files per I/O
 process, follows the version-1 bullets). One HDF5 file. Everything
 TreeAMR writes lives under one top-level group, `/TreeAMR.jl`, and the
@@ -632,9 +646,12 @@ with the reason, and defaults are supplied where they are obvious.
   vector `u`, and is the recommended form: after `solve` the working
   array holds whatever the last right-hand side scattered, which is a
   stage, not the solution. `name => fs` gathers the owned points from
-  `fs.work` first, which is right for a set whose working array is
-  current by construction — an auxiliary set filled by
-  `fill_by_coordinates!`, say.
+  `fs.work` first, which is right for a set whose working array was
+  just filled by `fill_ghosts!` — after `adapt_to_initial_data!`, or
+  after a regrid, the rebuilt schedule and the fill — so that the state
+  gathered is unified (see "Copies in a stored state" above). A working
+  array straight from `fill_by_coordinates!` or `regrid!` is not, where
+  the set has a vertex-like dimension.
 - **Through the host.** Device data are copied to the host (`tohost`,
   in `src/device.jl`) before they are written.
 - **One forest.** Every field set must be over the forest being saved
@@ -1181,7 +1198,9 @@ of patches — the annulus with cell, vertex and element sets, two patches
 with swapped and reversed axes over `Float32x2` extents, the cubed
 sphere's element set — through a fill and a regrid, with their digest,
 the patches' refusals and a brick's file unchanged, restarts of the
-wave and Burgers studies that continue byte for byte through regrids,
+wave and Burgers studies that continue byte for byte through regrids
+and end unified, a unified state that loads unified beside a perturbed
+one that loads as it was,
 the refusals with their reasons, the checksums (a damaged block, a
 recomputed one, missing ones), the atomic write and a failing I/O
 process, plain data and `checkpoint_environment`, and that the
@@ -1201,7 +1220,8 @@ The workload is TreeAMR's, reduced to the cases that end in a checkpoint
 — a rank without blocks (E2), a rotating quadrant and its pair (Q2), a
 single leaf at the axis (QE2) — an element set beside a cell set (EC),
 both over the annulus of patches (PC), and the chunked restarts (C, C1)
-and the refusals. Each run writes its files to one directory
+and the refusals. The quadrant's and the chunked restart's files load
+unified (`isunified`) at every rank count, their own and the others'. Each run writes its files to one directory
 (`TREEAMR_CHECKPOINT_DIR`), and a run that loads another rank count's
 files waits for that run's marker (`TREEAMR_CHECKPOINT_FROM`), so the
 serial reference, three ranks and two ranks may run at once.

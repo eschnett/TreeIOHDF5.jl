@@ -164,6 +164,9 @@ function wave_rhs!(du, u, fs, sched, spacings, ::Val{D}, ::Val{G}, boundary) whe
     scatter!(fs, u)
     fill_ghosts!(fs, sched; boundary=boundary)
     map_blocks!(wave_kernel!, fs, statearray(du, fs), fs.work, spacings, Val(D), Val(G))
+    # Ends with `unify!(du, …)`, as every right-hand side does, so that the
+    # state stays unified (TreeAMR's "Copies in a state").
+    unify!(du, fs, sched)
     return du
 end
 
@@ -409,6 +412,18 @@ function quad_fill!(forest, fs, pair)
     return sched, pscheds
 end
 
+# Whether the quadrant's states are unified, the pair's as a pair: every
+# stored state is, and a checkpoint saved after a fill loads so.
+# Collective, with one answer on every rank.
+function quad_unified(forest, fs, a, b)
+    sets = (a, b)
+    u, w = statevector(fs), statevector(sets)
+    gather!(u, fs)
+    gather!(w, sets)
+    return isunified(u, fs, GhostSchedule(fs, OPS4)) &&
+           isunified(w, RotationPair(a, b), (GhostSchedule(a, OPS4), GhostSchedule(b, OPS4)))
+end
+
 quad_digests(forest, fs, pair) =
     (digest(gathered(forest, fs.work)), digest(gathered(forest, pair.a.work)),
      digest(gathered(forest, pair.b.work)))
@@ -480,6 +495,7 @@ function rotating_case(tag)
                     application="Quadrant" => 1, io=:all)
     loaded = quad_load(path, COMM)
     emit("QC", "loaded", quad_states(loaded...)...)
+    emit("QC", "unified", quad_unified(loaded...))
     lforest, lfs, lpair = loaded[1], loaded[2], RotationPair(loaded[3], loaded[4])
     quad_fill!(lforest, lfs, lpair)
     emit("QC", "refilled", quad_digests(lforest, lfs, lpair)...)
@@ -511,6 +527,7 @@ function rotating_cross(tag)
         loaded = quad_load(joinpath(dir, name), comm)
         emit("#", replace(name, ".h5" => ""), "at", n, "loaded",
              quad_states(loaded...)...)
+        emit("#", replace(name, ".h5" => ""), "at", n, "unified", quad_unified(loaded...))
     end
     return nothing
 end
@@ -800,6 +817,8 @@ function ck_start(comm)
     forest = Forest((4, 3); N=8, comm=comm)
     fs = FieldSet(forest, 2; G=1, centering=vertexcentered(2))
     fill_by_coordinates!(CK_PULSE, fs)
+    # Initial data are unified after they are written, here by a fill.
+    fill_ghosts!(fs, GhostSchedule(fs, OPS4); boundary=CK_HOOK)
     return (; forest, fs, t=0.0, chunk=0)
 end
 
@@ -812,8 +831,20 @@ function ck_chunk(run; steps=3)
     rk4!(u, fs, sched, dt, steps, Val(2), Val(fs.G), CK_HOOK)
     scatter!(fs, u)
     fill_ghosts!(fs, sched; boundary=CK_HOOK)
-    regrid!(forest, fs => sched; flags=pulse_flags(fs, 2), buffer=2, boundary=CK_HOOK)
+    if regrid!(forest, fs => sched; flags=pulse_flags(fs, 2), buffer=2, boundary=CK_HOOK)
+        # Unified after the regrid, by a fill with the new mesh's schedule
+        # (TreeAMR's `regrid!` recipe).
+        fill_ghosts!(fs, GhostSchedule(fs, OPS4); boundary=CK_HOOK)
+    end
     return (; forest, fs, t=t + steps * dt, chunk=chunk + 1)
+end
+
+# Whether the run's state is unified, as every stored state is.
+# Collective, with one answer on every rank.
+function ck_unified(run)
+    u = statevector(run.fs)
+    gather!(u, run.fs)
+    return isunified(u, run.fs, GhostSchedule(run.fs, OPS4))
 end
 
 function ck_digests(run)
@@ -822,8 +853,8 @@ function ck_digests(run)
     return (digest(string(run.forest.leaves)), digest(gathered(run.forest, u)))
 end
 
-# The bare form, `name => fs`: `regrid!` has just filled the working
-# array's owned points. The plain data carry the run state and an array
+# The bare form, `name => fs`: the working array was just filled, after
+# the steps and after a regrid, so its owned points are the unified state. The plain data carry the run state and an array
 # of strings.
 function ck_save(path, run; filters=(), io=:node)
     return save_checkpoint(path, run.forest; fieldsets=("pulse" => run.fs,),
@@ -885,6 +916,7 @@ function checkpoint_case(tag; chunks=3, k=1)
                          ("restarted-node", node))
         resumed, provenance = ck_restore(path, COMM)
         emit(tag, name, "loaded", ck_digests(resumed)...)
+        emit(tag, name, "unified", ck_unified(resumed))
         emit(tag, name, "continued", ck_digests(ck_finish(resumed; chunks=chunks))...)
         emit("#", tag, name, "nranks", provenance.nranks, "nparts", provenance.nparts)
     end
@@ -962,6 +994,7 @@ function checkpoint_cross(tag; chunks=3)
         else
             resumed, _ = ck_restore(path, comm)
             emit("#", what, "at", n, "loaded", ck_digests(resumed)...)
+            emit("#", what, "at", n, "unified", ck_unified(resumed))
             emit("#", what, "at", n, "continued",
                  ck_digests(ck_finish(resumed; chunks=chunks))...)
         end

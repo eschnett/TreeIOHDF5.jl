@@ -16,6 +16,7 @@
 - [Release 0.1.11](#release-0111)
 - [Release for TreeAMR 0.3](#release-for-treeamr-03)
 - [Release for TreeAMR 0.3.1](#release-for-treeamr-031)
+- [Release for TreeAMR 0.3.3](#release-for-treeamr-033)
 
 ## Release 0.1.0
 
@@ -313,3 +314,19 @@ its own and turned glue entries is saved under the feature
 
 1. Tag and register 0.2.1 (Erik's). *Done when* CI is green on GitHub
    and the package resolves from General with TreeAMR 0.3.1.
+
+## Release for TreeAMR 0.3.3
+
+TreeAMR 0.3.2 (Lagrange on a forest of patches for a set interpolated
+across its glues) and 0.3.3 (every stored state unified, and
+`isunified`) change nothing a checkpoint stores. 0.2.2 brings the tests
+under the rule — `wave.jl` and `burgers.jl` copied again, the quadrant's
+and the MPI workload's right-hand sides ending with `unify!(du, …)`, a
+fill after every regrid whose state is saved, and `isunified` checked
+after a load — and the `name => fs` form's documentation ("Copies in a
+stored state" in `CODE.md`). `[compat] TreeAMR = "=0.3.3"` alone (Erik,
+2026-12-01), since the suite calls `isunified`.
+
+1. Tag and register 0.2.2 (Erik's), after TreeAMR 0.3.3 resolves from
+   General. *Done when* CI is green on GitHub and the package resolves
+   from General with TreeAMR 0.3.3.
