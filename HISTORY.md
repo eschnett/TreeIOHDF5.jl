@@ -180,6 +180,18 @@ cluster job from a scratch copy whose `[sources]` named TreeAMR's
 checkout (TreeAMR's `jobs/downstream.toml`), on a CPU node of Fir, job
 8372730: 1247 tests passed on 8 threads in 3 min 49 s.
 
+TreeAMR 0.3.5 (2026-12-04) refuses two layouts that its glues cannot
+unify: an edge or face set across a glue that exchanges two axes, also
+when the set is interpolated across its glues or built as a unify
+schedule, and a patch corner's line in a unify schedule for a set that
+copies across its glues. Neither touches the companion interface, and
+no checkpoint the suite writes uses such a layout. 0.2.4 is the
+compat-only release that appends `=0.3.5`. The suite ran against
+TreeAMR's commit 0221112 the same way, on the 24 host cores of one of
+Trillium's H100 nodes (an EPYC 9654), its GPU unused, since Symmetry's
+AMD nodes were all taken and Nibi's queue had a four-hour wait: job
+1485226, 1247 tests passed on 8 threads in 4 min 27 s.
+
 ### M21: a symmetry of the patches' own
 
 TreeAMR 0.3.1 (its M21, 2026-11-30) gave a forest of patches faces of its
