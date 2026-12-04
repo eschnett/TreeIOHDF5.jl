@@ -18,6 +18,7 @@
 - [Release for TreeAMR 0.3.1](#release-for-treeamr-031)
 - [Release for TreeAMR 0.3.3](#release-for-treeamr-033)
 - [Release for TreeAMR 0.3.4](#release-for-treeamr-034)
+- [Release for TreeAMR 0.3.5](#release-for-treeamr-035)
 
 ## Release 0.1.0
 
@@ -343,3 +344,14 @@ unified").
 1. Tag and register 0.2.3 (Erik's), after TreeAMR 0.3.4 resolves from
    General. *Done when* CI is green on GitHub and the package resolves
    from General with TreeAMR 0.3.4.
+
+## Release for TreeAMR 0.3.5
+
+TreeAMR 0.3.5 refuses two layouts its glues cannot unify, and changes
+nothing in the companion interface. 0.2.4 is a compat-only release,
+`[compat] TreeAMR = "=0.3.3, =0.3.4, =0.3.5"`; the suite passes against
+TreeAMR 0.3.5's commit (`HISTORY.md`, "Every stored state unified").
+
+1. Tag and register 0.2.4 (Erik's), after TreeAMR 0.3.5 resolves from
+   General. *Done when* CI is green on GitHub and the package resolves
+   from General with TreeAMR 0.3.5.
