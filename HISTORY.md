@@ -172,6 +172,14 @@ earlier versions lack, and only versions the suite runs against are
 listed; a user of TreeAMR 0.3.0 to 0.3.2 keeps TreeIOHDF5 0.2.1, which
 0.2.2 adds no library code to.
 
+TreeAMR 0.3.4 (2026-12-03) changed nothing under its `src/`; it is the
+first release that holds the shared test code of the Tree* packages.
+0.2.3 is the compat-only release that appends `=0.3.4`. The suite ran
+against TreeAMR's commit before that release was registered, as a
+cluster job from a scratch copy whose `[sources]` named TreeAMR's
+checkout (TreeAMR's `jobs/downstream.toml`), on a CPU node of Fir, job
+8372730: 1247 tests passed on 8 threads in 3 min 49 s.
+
 ### M21: a symmetry of the patches' own
 
 TreeAMR 0.3.1 (its M21, 2026-11-30) gave a forest of patches faces of its

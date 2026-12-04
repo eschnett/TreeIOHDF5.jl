@@ -17,6 +17,7 @@
 - [Release for TreeAMR 0.3](#release-for-treeamr-03)
 - [Release for TreeAMR 0.3.1](#release-for-treeamr-031)
 - [Release for TreeAMR 0.3.3](#release-for-treeamr-033)
+- [Release for TreeAMR 0.3.4](#release-for-treeamr-034)
 
 ## Release 0.1.0
 
@@ -330,3 +331,15 @@ stored state" in `CODE.md`). `[compat] TreeAMR = "=0.3.3"` alone (Erik,
 1. Tag and register 0.2.2 (Erik's), after TreeAMR 0.3.3 resolves from
    General. *Done when* CI is green on GitHub and the package resolves
    from General with TreeAMR 0.3.3.
+
+## Release for TreeAMR 0.3.4
+
+TreeAMR 0.3.4 changes nothing under its `src/`: it is the first release
+that holds the shared test code of the Tree* packages. 0.2.3 is a
+compat-only release, `[compat] TreeAMR = "=0.3.3, =0.3.4"`; the suite
+passes against TreeAMR 0.3.4's commit (`HISTORY.md`, "Every stored state
+unified").
+
+1. Tag and register 0.2.3 (Erik's), after TreeAMR 0.3.4 resolves from
+   General. *Done when* CI is green on GitHub and the package resolves
+   from General with TreeAMR 0.3.4.
