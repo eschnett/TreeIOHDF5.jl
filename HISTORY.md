@@ -520,6 +520,41 @@ repositories. Coverage moved from both one-thread cells to the macOS
 one alone, because Linux runners miscompile under coverage and bounds
 checks together (TreeGeneralizedHarmonic's CI.yml has the probes).
 
+On 2026-12-04, at Erik's request, the suite moved to the tiers and runs
+of TreeAMR's `TESTING.md`, taking its layout, tiers and lock from
+TreeAMR's shared test code (in TreeAMR from 0.3.4). Before, one process
+ran every file, the MPI test's jobs starting beside it where the machine
+had 8 threads and 24 GB: about 3 min on the laptop, and 11 min 44 s of
+tests in the one-thread Linux cell of the last pull request on GitHub
+(eschnett/TreeIOHDF5.jl#20), over the quick run's budget of ten minutes.
+What changed:
+
+- **`checkpoint_tests.jl` became three files.** On the laptop's budget of
+  three cores it ran alone in one process for 151 s, and the MPI test,
+  which a budget of three cannot run beside the other files, after it
+  for 171 s: 332 s against the local run's 300. Split into the round
+  trip and the refusals (`checkpoint_tests.jl`), the restarts
+  (`restart_tests.jl`) and the forests beyond a brick
+  (`geometry_tests.jl`), with what they share in `helpers/checkpoint.jl`,
+  the three took 93, 59 and 96 s side by side, and the run 294 s. Each
+  testset moved whole; the "unified state" testset went with the
+  restarts, whose quadrant driver it uses, and the brick's file with the
+  patches, whose `refine_first!` it uses.
+- **The MPI jobs are sized by the core budget**, not the machine
+  (`concurrent_launches`), and no longer start at the start of the
+  suite: the MPI test runs in a process of its own, so starting them
+  earlier saves nothing. `mpi_tests.jl` imports HDF5 through the helper,
+  where it had relied on `checkpoint_tests.jl` running first.
+- **CI** runs the quick tier on a pull request and on `main`, in two
+  jobs, the plain files and the MPI test, and the gate tier on a daily
+  schedule (when `main` changed, and every Monday) on Linux at one and
+  four threads, macOS and a coverage cell on Linux without forced bounds
+  checks. Precompiled code is built for a fixed CPU and the cache keyed
+  by it, as in TreeAMR.
+- **The gate**, `jobs/gate.toml` and `jobs/gate-gpu.toml`, submitted and
+  collected by `ci/gate.sh`, which runs TreeAMR's script on this
+  repository.
+
 ## Cluster jobs
 
 On 2026-11-17 Erik asked for the Symmetry job scripts to become specs of

@@ -806,7 +806,7 @@ function checkpoint_dir()
     return String(TreeAMR.allgatherv(TreeAMR.communicator(COMM), name))
 end
 
-# The tracked pulse as a chunked driver, as in `checkpoint_tests.jl`: a
+# The tracked pulse as a chunked driver, as in `restart_tests.jl`: a
 # chunk is a few RK4 steps, the flags and a regrid, and the checkpoint
 # goes at a chunk boundary, after the regrid, where the run holds nothing
 # but the mesh, the owned points and `(t, chunk)`.

@@ -38,17 +38,52 @@ this file), and update every reference to a heading you rename.
 
 ## Commands
 
-Full test suite, about 3 min (1247 tests; the MPI test's two `mpiexec`
-jobs run beside the suite where the machine has 8+ threads and 24+ GB,
-as in TreeAMR):
+The tests run in tiers, each within a budget, by the rules of TreeAMR's
+`TESTING.md`, which hold for every Tree* repository; `CODE.md`, "Tests",
+says what is in which tier here. The tier variable is
+`TREEIOHDF5_TEST_TIER` (`quick` unless set; `gate`, `full`). A run sizes
+itself by its core budget (`TREE_TEST_CORES`, three unless set), never
+by the machine, and takes the machine-wide test lock. The layout over
+processes, the tiers and the lock are TreeAMR's shared test code,
+`test/shared/TreeTests.jl`, which `runtests.jl` includes from the TreeAMR
+it tests against.
+
+**Before opening a pull request, run the local run**: the quick tier, in
+three processes of one thread, then the MPI test, its serial reference
+and its two `mpiexec` jobs one after the other (294 s measured; the
+budget is 5 min):
 
 ```bash
-julia --project=. -e 'using Pkg; Pkg.test()'
+JULIA_NUM_PRECOMPILE_TASKS=3 julia --project=. -e 'using Pkg; Pkg.test()'
+```
+
+A single test file, or several, in one process, whatever their tier:
+
+```bash
+julia --project=test test/runtests.jl restart_tests
+```
+
+**Before a merge, the gate**: the gate tier on a cluster, on the pull
+request's head commit, as `jobs/gate.toml` (a CPU node: bounds-checked,
+on threads, and the MPI test under the site's MPI) and
+`jobs/gate-gpu.toml` (the device round trip on CUDA). `ci/gate.sh` finds
+TreeAMR's script in the test environment, which must be instantiated,
+and runs it on this repository: it snapshots the commit, submits both
+and reports; with `--post` it sets the commit status `gate`, which a
+session may do on the head commit of a pull request it opened and
+nowhere else. `TESTING.md` is the standing answer for these jobs; the
+benchmark jobs below still need Erik's:
+
+```bash
+ci/gate.sh submit --site symmetry --post
 ```
 
 ```bash
-julia --project=. -e 'using Pkg; Pkg.test(; julia_args = ["--threads=4"])'
+ci/gate.sh collect --site symmetry --post
 ```
+
+GitHub runs the quick tier on a pull request and on `main`, and the gate
+tier on a schedule (`HISTORY.md`, "CI").
 
 On a fresh clone, instantiate the test and docs environments first.
 They take TreeAMR from General and this package as `..`, through
@@ -68,8 +103,14 @@ julia --project=docs -e 'using Pkg; Pkg.instantiate()'
 julia --project=docs docs/make.jl
 ```
 
-A device run of the suite: `TREEAMR_TEST_BACKEND=metal` (or `cuda`) in
-an environment that also has the device package.
+The device round trip, `device_tests.jl`, with `TREEAMR_TEST_BACKEND=metal`
+(or `cuda`) in a scratch environment that has the device package beside
+the test dependencies; the test environment must not gain one. The
+local run's device half on the laptop, and the gate's on CUDA:
+
+```bash
+TREEAMR_TEST_BACKEND=metal julia --project=<env> test/runtests.jl device_tests
+```
 
 `bench/checkpoint.jl` times `save_checkpoint` and `load_checkpoint` for
 each HDF5 filter setting, on a smooth wave pulse and a blast wave with a
@@ -164,9 +205,11 @@ would must be checked with the stress reproducers first.
   `burgers.jl` are verbatim copies of TreeAMR's; the `CODE.md` they cite
   is TreeAMR's.
 - Julia 1.13 is the floor, as for TreeAMR (`HISTORY.md`, "The Julia
-  floor"); CI tests 1.13 only. A pull request runs only the Linux cells,
-  without coverage; macOS and coverage run on `main`, weekly and on
-  dispatch, and Markdown-only changes run nothing (`HISTORY.md`, "CI").
-  So **run the full suite locally before opening a pull request**: that
-  is the macOS run the pull request does not get.
+  floor"); CI tests 1.13 only. A pull request and a push to `main` run
+  the quick tier on Linux, bounds checks forced, in two jobs; the gate
+  tier, macOS (arm64) and coverage run on a schedule, daily when `main`
+  changed and every Monday, and Markdown-only changes run nothing
+  (`HISTORY.md`, "CI"). So **run the local run before opening a pull
+  request**, which is the arm64 run the pull request does not get, **and
+  the gate before it is merged** ("Commands").
 - All `Manifest.toml` files and `docs/build/` are gitignored.

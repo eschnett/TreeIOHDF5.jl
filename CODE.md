@@ -1184,14 +1184,39 @@ built, is in [HISTORY.md](HISTORY.md#checkpoints-over-mpi).
 
 ## Tests
 
-`test/runtests.jl` includes TreeAMR's test helpers, copied verbatim —
-`oracles.jl`, `ghost_oracles.jl`, `wave.jl` and `burgers.jl` — and then
-`checkpoint_tests.jl`, `device_tests.jl` (the device round trip; the CPU
-always, and CUDA or Metal with `TREEAMR_TEST_BACKEND`), `partition_tests.jl`
-(a save over a communicator that lacks a verb is refused by its name) and
-`mpi_tests.jl`.
+The suite follows TreeAMR's `TESTING.md`: tiers, a core budget, the
+machine-wide lock, and the layout over processes, all from TreeAMR's
+shared test code (`test/shared/TreeTests.jl`), which `test/runtests.jl`
+includes from the TreeAMR it tests against. `test/test_groups.jl` lists
+the helper files, every test file with its weight and tier, and the
+cores the MPI test keeps busy. Every test process includes the helpers
+first — TreeAMR's `oracles.jl`, `ghost_oracles.jl`, `wave.jl` and
+`burgers.jl`, copied verbatim, and `helpers/checkpoint.jl`, what the
+checkpoint files share — so every test file runs on its own:
 
-`checkpoint_tests.jl` checks a bitwise round trip over every centering,
+| File | What it checks | Local run |
+|---|---|---|
+| `checkpoint_tests.jl` | the round trip over centerings, types and face kinds; the refusals; plain data; the fixtures | 93 s |
+| `restart_tests.jl` | restarts through regrids: the wave, Burgers, the rotating quadrant, the half plane; a unified state | 59 s |
+| `geometry_tests.jl` | rotating seams, half turns, element sets, forests of patches and their glue | 96 s |
+| `device_tests.jl` | the device round trip: the CPU always, CUDA or Metal with `TREEAMR_TEST_BACKEND` | 7 s |
+| `partition_tests.jl` | a save over a communicator that lacks a verb is refused by its name | 1 s |
+| `mpi_tests.jl` | the MPI workload serially and at three and two ranks, with cross loads | 185 s |
+
+**Tiers.** Every file is in the quick tier: the local run, the plain
+files in three processes and then the MPI test, took 294 s on the laptop
+on 2026-12-04, against a budget of 300. The three checkpoint files were
+one, `checkpoint_tests.jl`, until then; in one process it took 151 s and
+the run 332 s (`HISTORY.md`, "CI"). The gate tier adds nothing in a file
+yet; what it adds is the gate's runs (`jobs/gate.toml`: bounds-checked,
+on four threads, and the MPI test under the site's MPI;
+`jobs/gate-gpu.toml`: the device round trip on CUDA). **(open)** What
+moves to the gate tier first, once the quick run grows over its budget:
+the MPI test is the larger part of the run, but its two-rank job loads
+the three-rank job's files, so it cannot leave the three-rank job out as
+TreeAMR's quick tier does.
+
+`checkpoint_tests.jl` and its two siblings check a bitwise round trip over every centering,
 `Float64`/`Float32`/`Float32x2` and every face kind, an element set
 beside a cell set in each dimension, through a fill and a regrid, forests
 of patches — the annulus with cell, vertex and element sets, two patches
@@ -1214,8 +1239,11 @@ the `OPEN_LOG` hook showing that no file is opened by two processes.
 **Over MPI**, `mpi_tests.jl` runs the standalone `mpi_workload.jl`
 serially in process (the reference) and under `MPI.mpiexec()` at `-n 3`
 and `-n 2`, one thread a rank, and requires every line byte for byte
-except the `sum` lines, as TreeAMR's MPI test does; `test/mpi_jobs.jl`
-starts both jobs at the start of the suite where the machine has room.
+except the `sum` lines, as TreeAMR's MPI test does; it runs in a
+process of its own, after the plain files unless the budget has twice
+its six cores, and starts both jobs beside the reference where the
+budget has those six (`concurrent_launches` in `test/mpi_jobs.jl`),
+one after the other where it has not.
 The workload is TreeAMR's, reduced to the cases that end in a checkpoint
 — a rank without blocks (E2), a rotating quadrant and its pair (Q2), a
 single leaf at the axis (QE2) — an element set beside a cell set (EC),

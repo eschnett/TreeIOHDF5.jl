@@ -1,33 +1,31 @@
 # The `mpiexec` jobs of the MPI test (M7), as a helper rather than a test:
-# `runtests.jl` includes it before the first test, and `mpi_tests.jl`
-# includes it if it was not.
+# `mpi_tests.jl` includes it.
 #
 # Each job runs `mpi_workload.jl` under `mpiexec` — three ranks, then two —
 # and is compilation-bound: some 55 s of wall clock a job, against a few
 # seconds of arithmetic (measured in M7 step 9, "Suite cost" in HISTORY.md).
-# Where the machine has room for both jobs beside the suite, they start
-# here, at the start of the suite, and compile on otherwise idle cores
-# while the rest of it runs; each then waits at its checkpoint loads for
-# the serial reference that `mpi_tests.jl` writes (`TREEAMR_CHECKPOINT_FROM`
-# in the workload), sleeping, not spinning in MPI. Elsewhere — a CI runner
-# — nothing starts here, and `mpi_tests.jl` runs the serial reference, the
-# three-rank job and the two-rank job one after the other.
+# Each waits at its checkpoint loads for the files of the runs it loads
+# (`TREEAMR_CHECKPOINT_FROM` in the workload), sleeping, not spinning in
+# MPI. How many run at once follows from the core budget (`core_budget`,
+# TreeAMR's TESTING.md), not from the machine: on a budget with room for
+# both jobs beside the serial reference (`concurrent_launches`) they start
+# together with it in `mpi_tests.jl`; on less, a laptop's or a CI runner's
+# three cores, `mpi_tests.jl` runs the reference, the three-rank job and
+# the two-rank job one after the other.
 
 using MPI: MPI
 
 const MPI_WORKLOAD = joinpath(@__DIR__, "mpi_workload.jl")
 
-# Whether the two jobs may run at once and beside the suite: five
-# single-threaded ranks, each compiling the workload, which measured
-# about 2 GB resident a rank (2026-10-02), beside this process and the
-# thread-independence test's subprocesses. A CI runner (3–4 cores, 7–16
-# GB) does not qualify; `TREEAMR_TEST_MPI_CONCURRENT=0` or `1` decides
-# it by hand.
+# Whether the two jobs may run at once and beside the serial reference:
+# five single-threaded ranks and the test process, each compiling the
+# workload, which measured about 2 GB resident a rank (2026-10-02).
+# `TREEAMR_TEST_MPI_CONCURRENT=0` or `1` decides it by hand.
 function concurrent_launches()
     choice = get(ENV, "TREEAMR_TEST_MPI_CONCURRENT", "")
     choice == "1" && return true
     choice == "0" && return false
-    return Sys.CPU_THREADS >= 8 && Sys.total_memory() >= 24 * 2^30
+    return core_budget() >= 6
 end
 
 # The workload under `mpiexec -n $n`, started and not waited for, loading
@@ -64,29 +62,4 @@ function finish_workload(job; others=())
         error("the MPI workload at -n $n failed; its stderr:\n" * String(take!(err)))
     end
     return String(take!(out))
-end
-
-# The jobs started at the start of the suite, if any; `mpi_tests.jl` takes
-# them. Their deadline covers the suite before `mpi_tests.jl` as well, and
-# a suite that ends without taking them kills them.
-const MPI_JOBS = Ref{Any}(nothing)
-
-function start_mpi_jobs!()
-    concurrent_launches() || return nothing
-    dir = mktempdir()
-    three = launch_workload(3, dir; from=(1,), timeout=3600)
-    two = launch_workload(2, dir; from=(1, 3), timeout=3600)
-    MPI_JOBS[] = (; dir, three, two)
-    atexit() do
-        for job in (three, two)
-            process_running(job.proc) && kill(job.proc)
-        end
-    end
-    return nothing
-end
-
-function take_mpi_jobs!()
-    jobs = MPI_JOBS[]
-    MPI_JOBS[] = nothing
-    return jobs
 end
