@@ -4,7 +4,7 @@
 # `cuda` or `metal` and that package is in the environment, as in
 # TreeAMR's `gpu_tests.jl`:
 #
-#     TREEAMR_TEST_BACKEND=metal julia --project=<env> test/runtests.jl
+#     TREEAMR_TEST_BACKEND=metal julia --project=<env> test/runtests.jl device_tests
 
 using KernelAbstractions: CPU, get_backend, supports_float64
 

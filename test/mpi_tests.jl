@@ -30,11 +30,10 @@
 # continuation must print the uninterrupted run's digests. A run that
 # loads another's files waits for that run's marker
 # (`TREEAMR_CHECKPOINT_FROM`), so the runs need not follow one another.
-# Where they start is `mpi_jobs.jl`'s: at the start of the suite where
-# the machine has room for both jobs beside it. Otherwise both start
-# here, beside the serial reference, where there is room for them (this
-# file run on its own on a large machine), or one after the other, each
-# after the run before it, where there is not (a CI runner). There the
+# Both jobs start here, beside the serial reference, where the core
+# budget has room for them (`concurrent_launches` in `mpi_jobs.jl`), or
+# one after the other, each after the run before it, where it has not (a
+# CI runner). There the
 # three ranks of about 2.4 GB each compiling beside the reference and
 # the suite's own process outgrew a 7 GB macOS runner, and the job missed
 # its 900 s deadline on Julia 1.13 (on `main` on 2026-10-04, and in the
@@ -42,7 +41,7 @@
 # reference's minute or two of wall clock and keeps the three ranks from
 # competing with it on one runner.
 
-isdefined(@__MODULE__, :MPI_JOBS) || include("mpi_jobs.jl")
+include("mpi_jobs.jl")
 
 # The workload's lines, split into those that must agree byte for byte,
 # the floating-point sums, and the rank-count-dependent `#` lines.
@@ -90,15 +89,12 @@ function digests_of(lines, prefix)
 end
 
 @testset "A distributed run prints what a serial run prints, at 2 and 3 ranks" begin
-    early = take_mpi_jobs!()
-    dir = early === nothing ? mktempdir() : early.dir
-    # Beside the serial reference only where there is room; on a small
-    # machine the three ranks start once it is done (see the header).
-    room = early !== nothing || concurrent_launches()
-    three = early !== nothing ? early.three :
-            room ? launch_workload(3, dir; from=(1,)) : nothing
-    two = early !== nothing ? early.two :
-          room ? launch_workload(2, dir; from=(1, 3)) : nothing
+    dir = mktempdir()
+    # Beside the serial reference only where the budget has room; on less
+    # the three ranks start once it is done (see the header).
+    room = concurrent_launches()
+    three = room ? launch_workload(3, dir; from=(1,)) : nothing
+    two = room ? launch_workload(2, dir; from=(1, 3)) : nothing
     serial, workload, io = try
         serial_workload(dir)
     catch
