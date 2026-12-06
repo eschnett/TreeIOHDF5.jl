@@ -14,6 +14,7 @@ records are in
 - [The split from TreeAMR](#the-split-from-treeamr)
 - [The Julia floor](#the-julia-floor)
 - [Checkpoint and restart](#checkpoint-and-restart)
+  - [A limb type's name on Julia 1.14](#a-limb-types-name-on-julia-114)
   - [Every stored state unified](#every-stored-state-unified)
   - [M21: a symmetry of the patches' own](#m21-a-symmetry-of-the-patches-own)
   - [M20: the appendix](#m20-the-appendix)
@@ -151,6 +152,29 @@ type names, which ties a file to the definitions that wrote it, and
 because it has no MPI.
 
 M9a left open (2026-09-29) the parallel I/O design for M7: one shared file, as the version-1 layout allows, against one file per I/O process plus a wrapper file, to be benchmarked on Symmetry and other HPC systems first. Decided 2026-10-01 with Erik: the shared file, with its throughput on a cluster file system to be measured in M7's step 6. Measured there, 2026-10-02: on BeeGFS the shared file lost data between nodes until ROMIO's read-modify-write was turned off, and did not get faster with nodes; it was replaced by one file per I/O process with an index file, decided that day with Erik. The missing-filter refusal was found on 2026-09-29, measuring M9a.
+
+### A limb type's name on Julia 1.14
+
+Until 2026-12-06 a limb type was named in a file, and matched on load,
+by what `show` printed in a module importing only Base, which already
+replaced `string(T)` in M9a (above). On 2026-12-06 the suite, run
+against TreeAMR's M24 branch on Symmetry, whose site Julia is
+1.14.0-beta2, failed four tests in `checkpoint_tests.jl`: Julia 1.14
+prints `MultiFloat{Float32, 2}` by its alias, `Float32x2`, so a file
+written under 1.13 — the version-1 fixtures among them — refused to load
+under 1.14 even with `types = (Float32x2,)`. The same suite passed in
+full under Julia 1.13 on Trillium, so M24 was not involved. The name is
+now formed from the type's structure (CODE.md, "Element types" under
+"Checkpoint and restart"), which spells every type as 1.13 printed it,
+except where 1.13 itself chose an alias (`MultiFloats.Float16x{3}`). A
+load still accepts the printed spelling, and an alias the type's own
+module binds to it, so files written either way load under either
+version. The format is unchanged: a file that holds a name the new code
+writes differently (an alias, or `NTuple{4, Float32}` for a tuple of
+limbs) still loads by the printed spelling, and needed no bump
+("Versioning"). The refusal that lists the types a caller passed names
+them the new way, and the tests assert on names that do not depend on
+the running Julia.
 
 ### Every stored state unified
 

@@ -386,6 +386,40 @@ end
         load_checkpoint(other))
 end
 
+@testset "A limb type has one name on every Julia, and its old spellings still load" begin
+    # The failure: a name that follows how the running Julia prints the
+    # type, which Julia 1.14 spells by an alias (`Float32x2`) where 1.13
+    # does not, so that a file written under one cannot be loaded under
+    # the other; or a reader that no longer accepts a spelling an earlier
+    # version wrote: the 1.13 one, which the version-1 fixtures hold, and
+    # the alias the type's own module binds, which an earlier version
+    # wrote under 1.14. An alias of another type still matches nothing.
+    @test TreeIOHDF5.typename(Float32x2) == "MultiFloats.MultiFloat{Float32, 2}"
+    @test TreeIOHDF5.typename(Complex{Float32x2}) ==
+          "Complex{MultiFloats.MultiFloat{Float32, 2}}"
+    @test TreeIOHDF5.typename(ComplexF32) == "ComplexF32"
+    forest = Forest((2,); N=4, periodic=(true,))
+    path = joinpath(mktempdir(), "limbs.h5")
+    save_checkpoint(path, forest; fieldsets=("u" => FieldSet{Float32x2}(forest, 1; G=1),),
+                    application="Names" => 1)
+    @test h5open(file -> read_attribute(file["TreeAMR.jl/fieldsets/u"], "eltype"),
+                 path) == "MultiFloats.MultiFloat{Float32, 2}"
+    for (name, loads) in ("MultiFloats.Float32x2" => true,
+                          "MultiFloats.Float64x2" => false,
+                          "MultiFloat{Float32, 2}" => false)
+        renamed = edited_copy(path, "renamed.h5") do file
+            replace_attribute!(file["TreeAMR.jl/fieldsets/u"], "eltype", name)
+        end
+        if loads
+            ck = load_checkpoint(renamed; types=(Float32x2,))
+            @test eltype(ck.fieldsets["u"].state) === Float32x2
+        else
+            @test_throws "pass the type in `types`" load_checkpoint(renamed;
+                                                                    types=(Float32x2,))
+        end
+    end
+end
+
 @testset "What cannot be saved is refused before anything is written" begin
     # The failure: a checkpoint that stores something it cannot restore —
     # a field set over another mesh, a state vector of the wrong length or
@@ -555,7 +589,10 @@ end
         write_plain(g, "x", 1.5)
         @test_throws "/char is a Char, which is not plain data" write_plain(file, "char", 'c')
         @test_throws "BigFloat" write_plain(file, "big", big(1.0))
-        @test_throws "MultiFloat" write_plain(file, "limbs", Float32x2(1))
+        # A type in a message is printed as Julia prints it, which for
+        # Float32x2 differs between Julia 1.13 and 1.14.
+        limbs = r"/limbs is a .*(MultiFloat|Float32x2).*, which is not plain data"
+        @test_throws limbs write_plain(file, "limbs", Float32x2(1))
         @test_throws "a Dict with keys of type Int64" write_plain(file, "d", Dict(1 => 2))
         @test_throws "an array of Any" write_plain(file, "a", Any[1, 2])
         @test_throws "/nested/f/f is a" write_plain(g, "f", (; f=sin))
