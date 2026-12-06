@@ -127,21 +127,78 @@ const NativeFloat = Union{Float16,Float32,Float64}
 const NativeReal = Union{Bool,NativeInteger,NativeFloat}
 const NativeNumber = Union{NativeReal,Complex{<:NativeReal}}
 
-const NATIVE_REALS = (Bool, Int8, UInt8, Int16, UInt16, Int32, UInt32, Int64, UInt64,
-                      Float16, Float32, Float64)
-const NATIVE_TYPES = (NATIVE_REALS..., map(T -> Complex{T}, NATIVE_REALS)...)
-
-# A type's name as a module that imports nothing but Base prints it:
-# `Float64`, `ComplexF32`, `MultiFloats.MultiFloat{Float32, 2}`. Not
-# `string(T)`, which qualifies a name or not according to what the
-# *writer* happened to have imported into `Main` — `using MultiFloats`
-# prints `MultiFloat{Float32, 2}`, `import MultiFloats` does not — so a
-# file would record a different name for the same type depending on how
-# the application was started, and the match on load would fail.
+# A type's name, formed from its structure: a native type by the table
+# below, any other as its module, its wrapper's name and its parameters,
+# `MultiFloats.MultiFloat{Float32, 2}`. The module is left out where a
+# module that imports nothing but Base sees the wrapper under its own
+# name (`Complex{MultiFloats.MultiFloat{Float32, 2}}`). Not `string(T)`,
+# which qualifies a name or not according to what the *writer* happened
+# to have imported into `Main` (`using MultiFloats` prints
+# `MultiFloat{Float32, 2}`, `import MultiFloats` does not), and not what
+# `show` prints in any context either, which spells a type by an alias
+# where Julia finds one: Julia 1.14 prints `MultiFloat{Float32, 2}` as
+# `Float32x2`, where 1.13 does not. Either way one type would be
+# recorded under several names, and the match on load would fail. The
+# names are what Julia 1.13 printed in a module importing only Base,
+# which is what every file written so far holds, except where 1.13
+# itself chose an alias: it prints `MultiFloat{Float16, 3}` as
+# `MultiFloats.Float16x{3}`, and a file holding that still loads
+# (`legacy_name`).
 module Names end
-typename(T::Type) = sprint(show, T; context=:module => Names)
 
-const NATIVE_BY_NAME = Dict{String,Type}(typename(T) => T for T in NATIVE_TYPES)
+const NATIVE_NAMES = (
+    Bool => "Bool", Int8 => "Int8", UInt8 => "UInt8", Int16 => "Int16",
+    UInt16 => "UInt16", Int32 => "Int32", UInt32 => "UInt32", Int64 => "Int64",
+    UInt64 => "UInt64", Float16 => "Float16", Float32 => "Float32", Float64 => "Float64",
+    Complex{Bool} => "Complex{Bool}", Complex{Int8} => "Complex{Int8}",
+    Complex{UInt8} => "Complex{UInt8}", Complex{Int16} => "Complex{Int16}",
+    Complex{UInt16} => "Complex{UInt16}", Complex{Int32} => "Complex{Int32}",
+    Complex{UInt32} => "Complex{UInt32}", Complex{Int64} => "Complex{Int64}",
+    Complex{UInt64} => "Complex{UInt64}", Complex{Float16} => "ComplexF16",
+    Complex{Float32} => "ComplexF32", Complex{Float64} => "ComplexF64")
+const NAME_OF_NATIVE = Dict{Type,String}(NATIVE_NAMES)
+const NATIVE_BY_NAME = Dict{String,Type}(name => T for (T, name) in NATIVE_NAMES)
+
+function typename(T::Type)
+    name = get(NAME_OF_NATIVE, T, nothing)
+    name === nothing || return name
+    # A union, a `where` type or a type variable is never an element
+    # type, which is concrete, and only a parameter can be one; it is
+    # spelled as Julia prints it.
+    T isa DataType || return sprint(show, T; context=:module => Names)
+    tn = T.name
+    sym = tn.name
+    wrapper = tn.wrapper
+    visible = isdefined(Names, sym) && getglobal(Names, sym) === wrapper
+    head = visible ? string(sym) : join((fullname(tn.module)..., sym), ".")
+    isempty(T.parameters) && return head
+    return head * "{" * join(map(parametername, T.parameters), ", ") * "}"
+end
+
+parametername(p::Type) = typename(p)
+parametername(p) = sprint(show, p; context=:module => Names)
+
+# The other names a file may hold for the limb type `T`, which a load
+# accepts as well: what `show` prints in a module importing only Base,
+# the name every earlier version wrote, which spells the type by an
+# alias wherever the running Julia finds one (`MultiFloats.Float16x{3}`
+# under 1.13; `MultiFloats.Float32x2` under 1.14); and a name that the
+# type's own module binds to the type itself, `MultiFloats.Float32x2`,
+# so that a file such a version wrote under 1.14 loads under 1.13 too.
+function legacy_name(name, ::Type{T}) where {T}
+    name == sprint(show, T; context=:module => Names) && return true
+    T isa DataType || return false
+    mod = T.name.module
+    prefix = join(fullname(mod), ".") * "."
+    startswith(name, prefix) || return false
+    alias = name[(ncodeunits(prefix) + 1):end]
+    Base.isidentifier(alias) || return false
+    sym = Symbol(alias)
+    return isdefined(mod, sym) && getglobal(mod, sym) === T
+end
+
+# Whether the file's name `name` names the type `T`.
+namesmatch(name, ::Type{T}) where {T} = name == typename(T) || legacy_name(name, T)
 
 # The HDF5 type of a native element type, as a fresh `Datatype` for the
 # caller to close. A `Bool` is spelled `UInt8`, 0 or 1: HDF5.jl would
@@ -260,7 +317,7 @@ function read_typeattrs(obj, names, types, what, context)
         throw(ArgumentError(
             "$what is stored as $n limbs of $limbname, which is not a native number " *
             "type this version reads limbs of. " * writer_note(context)))
-    matches = [T for T in types if typename(T) == name]
+    matches = [T for T in types if namesmatch(name, T)]
     given = isempty(types) ? "no types were given" :
             "the types given were " * join(typename.(types), ", ")
     isempty(matches) && throw(ArgumentError(
@@ -272,10 +329,10 @@ function read_typeattrs(obj, names, types, what, context)
         writer_note(context)))
     T = first(matches)
     limbs_of(T) == (F, n) || throw(ArgumentError(
-        "the type given in `types` for $what, $T, does not match the file's: it has " *
-        "sizeof $(sizeof(T)) and is $(describe_limbs(T)), where the file stores $n " *
-        "$limbname limbs per value. A type of the same name with another layout would " *
-        "read different numbers from the same bits. " * writer_note(context)))
+        "the type given in `types` for $what, $(typename(T)), does not match the " *
+        "file's: it has sizeof $(sizeof(T)) and is $(describe_limbs(T)), where the file " *
+        "stores $n $limbname limbs per value. A type of the same name with another " *
+        "layout would read different numbers from the same bits. " * writer_note(context)))
     return (T, F, (n,))
 end
 

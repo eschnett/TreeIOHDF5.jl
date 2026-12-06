@@ -548,14 +548,28 @@ refused as above.
   type, with `eltype` naming the type, `limbtype` the native type and
   `nlimbs` the count. MultiFloats' `Float32x2`, which the test suite
   uses (see [Precision](https://github.com/eschnett/TreeAMR.jl/blob/main/CODE.md#precision)), is two `Float32` limbs. The name
-  is the type as a module importing nothing but Base prints it,
-  `MultiFloats.MultiFloat{Float32, 2}` (not `string(T)`, which qualifies a name or not according
-  to what the writer had imported into `Main`, so one type would be
-  recorded under two names depending on how the run was started). The
-  loader cannot name such a type without its package, so the caller
-  passes it — `load_checkpoint(path; types = (Float32x2,))` — and the
-  loader matches it by name and checks its size and its limbs against
-  the file's. The name is a label to match against,
+  is formed from the type's structure, its module, its wrapper's name
+  and its parameters: `MultiFloats.MultiFloat{Float32, 2}`, with the
+  module left out where a module importing nothing but Base sees the
+  wrapper under its own name (`Complex{…}`), and the native types by a
+  fixed table (`Float64`, `ComplexF32`). It is never what Julia prints.
+  `string(T)` qualifies a name or not according to what the writer had
+  imported into `Main`, and `show` in any context spells a type by an
+  alias where Julia finds one, which changes between versions: Julia
+  1.14 prints `MultiFloat{Float32, 2}` as `Float32x2`, where 1.13 does
+  not. Either way one type would be recorded under several names, and
+  a file written under one Julia would not load under another. The
+  names are those Julia 1.13 printed in a module importing only Base,
+  which earlier files hold, so a file is written as it was. The loader
+  cannot name such a type without its package, so the caller passes it
+  — `load_checkpoint(path; types = (Float32x2,))` — and the loader
+  matches it by name and checks its size and its limbs against the
+  file's. A load also accepts the spellings earlier
+  versions wrote by printing the type: what the running Julia prints
+  in a module importing only Base (1.13's `MultiFloats.Float16x{3}`),
+  and an alias the type's own module binds to the type itself
+  (`MultiFloats.Float32x2`, as written under 1.14 before the change).
+  The name is a label to match against,
   not a recipe: without the type the data still read as plain `Float32`
   limbs, which is what a converter or a Python reader needs. The
   geometry type is treated the same way, for `extents`.
