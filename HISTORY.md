@@ -216,6 +216,20 @@ Trillium's H100 nodes (an EPYC 9654), its GPU unused, since Symmetry's
 AMD nodes were all taken and Nibi's queue had a four-hour wait: job
 1485226, 1247 tests passed on 8 threads in 4 min 27 s.
 
+TreeAMR 0.3.6 (2026-12-06) lets a field set declare its variables as
+components of Cartesian tensors (its M24). `FieldSet` gains the field
+`components`, which a checkpoint does not store: a set declared by
+components holds in `parity`, `rotation` and `halfturn` what the
+keywords would, so it reloads with identical tables, and saving the
+components is a later feature of the format. 0.2.5 is the compat-only
+release that appends `=0.3.6`. The suite ran against TreeAMR's commit
+7a47855, whose code is the released 0.3.6's, on Julia 1.13 on the host
+cores of one of Trillium's H100 nodes, since Symmetry's AMD nodes were
+down or reserved: job 1488568, 1250 tests passed on 8 threads in 8 min
+12 s. Run first on Symmetry under its site Julia, 1.14.0-beta2, it
+failed 4 tests that name MultiFloats' type, which Julia 1.14 prints by
+its alias; that is fixed apart from this release (eschnett/TreeIOHDF5.jl#22).
+
 ### M21: a symmetry of the patches' own
 
 TreeAMR 0.3.1 (its M21, 2026-11-30) gave a forest of patches faces of its
