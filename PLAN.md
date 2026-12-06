@@ -19,6 +19,7 @@
 - [Release for TreeAMR 0.3.3](#release-for-treeamr-033)
 - [Release for TreeAMR 0.3.4](#release-for-treeamr-034)
 - [Release for TreeAMR 0.3.5](#release-for-treeamr-035)
+- [Release for TreeAMR 0.3.6](#release-for-treeamr-036)
 
 ## Release 0.1.0
 
@@ -355,3 +356,18 @@ TreeAMR 0.3.5's commit (`HISTORY.md`, "Every stored state unified").
 1. Tag and register 0.2.4 (Erik's), after TreeAMR 0.3.5 resolves from
    General. *Done when* CI is green on GitHub and the package resolves
    from General with TreeAMR 0.3.5.
+
+## Release for TreeAMR 0.3.6
+
+TreeAMR 0.3.6 lets a field set declare its variables as tensor
+components (its M24), and `FieldSet` gains the field `components`, a
+change of the companion interface that changes nothing here: a set
+declared by components holds in `parity`, `rotation` and `halfturn`
+what the keywords would, and that is what a checkpoint stores. 0.2.5 is
+a compat-only release, `[compat] TreeAMR = "=0.3.3, =0.3.4, =0.3.5,
+=0.3.6"`; the suite passes against TreeAMR 0.3.6's code (`HISTORY.md`,
+"Every stored state unified").
+
+1. Tag and register 0.2.5 (Erik's), after TreeAMR 0.3.6 resolves from
+   General. *Done when* CI is green on GitHub and the package resolves
+   from General with TreeAMR 0.3.6.
