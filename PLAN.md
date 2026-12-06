@@ -20,6 +20,7 @@
 - [Release for TreeAMR 0.3.4](#release-for-treeamr-034)
 - [Release for TreeAMR 0.3.5](#release-for-treeamr-035)
 - [Release for TreeAMR 0.3.6](#release-for-treeamr-036)
+- [Release 0.2.6](#release-026)
 
 ## Release 0.1.0
 
@@ -371,3 +372,16 @@ a compat-only release, `[compat] TreeAMR = "=0.3.3, =0.3.4, =0.3.5,
 1. Tag and register 0.2.5 (Erik's), after TreeAMR 0.3.6 resolves from
    General. *Done when* CI is green on GitHub and the package resolves
    from General with TreeAMR 0.3.6.
+
+## Release 0.2.6
+
+A limb type is named in a file, and matched on load, by its structure
+rather than by how the running Julia prints it, so a checkpoint written
+under Julia 1.13 loads under 1.14, which prints `MultiFloat{Float32, 2}`
+as `Float32x2` (`HISTORY.md`, "A limb type's name on Julia 1.14"). Files
+are written as before, and the spellings earlier versions wrote still
+load; `[compat]` is unchanged. The quick tier passes under Julia 1.13.4
+and 1.14.0-beta2.
+
+1. Tag and register 0.2.6 (Erik's), after 0.2.5. *Done when* CI is green
+   on GitHub and the package resolves from General.
