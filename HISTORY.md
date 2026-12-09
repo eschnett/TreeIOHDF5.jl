@@ -593,6 +593,17 @@ What changed:
   collected by `ci/gate.sh`, which runs TreeAMR's script on this
   repository.
 
+TreeAMR 0.3.7 (2026-12-09) fixed the shared runner's last line: every
+process of a suite had ended with its own `TreeIOHDF5 tests, …` line,
+so a run killed at its time limit before the suite's own line was
+read as passed (eschnett/TreeAMR.jl#68). The processes now print their
+group's label instead. 0.2.7 is the compat-only release that appends
+`=0.3.7`. The gate tier ran against TreeAMR's release commit d6277cc
+from a scratch copy whose `[sources]` named that checkout, on one of
+Trillium's nodes (job 3064127): bounds-checked 113 s, on threads 100 s,
+the MPI test 75 s, with one `TreeIOHDF5 tests, ` line in each log and
+the groups under their labels.
+
 ## Cluster jobs
 
 On 2026-11-17 Erik asked for the Symmetry job scripts to become specs of
