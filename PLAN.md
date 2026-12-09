@@ -21,6 +21,7 @@
 - [Release for TreeAMR 0.3.5](#release-for-treeamr-035)
 - [Release for TreeAMR 0.3.6](#release-for-treeamr-036)
 - [Release 0.2.6](#release-026)
+- [Release for TreeAMR 0.3.7](#release-for-treeamr-037)
 
 ## Release 0.1.0
 
@@ -385,3 +386,18 @@ and 1.14.0-beta2.
 
 1. Tag and register 0.2.6 (Erik's), after 0.2.5. *Done when* CI is green
    on GitHub and the package resolves from General.
+
+## Release for TreeAMR 0.3.7
+
+TreeAMR 0.3.7 changes nothing under its `src/`: the shared test runner's
+processes print their outcome line under their group's label, so that
+a gate run killed at its time limit is reported as unfinished rather
+than as passed (eschnett/TreeAMR.jl#68). This suite reads the runner
+from the TreeAMR its test environment has, so it takes the fix with
+nothing changed here. 0.2.7 is a compat-only release, `[compat] TreeAMR
+= "=0.3.3, =0.3.4, =0.3.5, =0.3.6, =0.3.7"`; the gate tier passes
+against TreeAMR 0.3.7's commit (`HISTORY.md`, "CI").
+
+1. Tag and register 0.2.7 (Erik's), after TreeAMR 0.3.7 resolves from
+   General. *Done when* CI is green on GitHub and the package resolves
+   from General with TreeAMR 0.3.7.
