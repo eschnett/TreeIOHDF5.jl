@@ -49,7 +49,8 @@ the seam (`hasrotating`, `rotating_dims`, `ishalfturn`, `halfturn_dims`), the
 patches (`patch_keywords`), the face kinds
 (`reflecting_faces`, `outflow_faces`), the partition and thread
 helpers, `tohost` and `samebackend`, and the fields of `Forest`,
-`FieldSet` and `MortonKey` — beside its exports. The list, and why it is
+`FieldSet`, `MortonKey`, `TensorField` and a set's components — beside
+its exports. The list, and why it is
 versioned by exact TreeAMR releases rather than by semantic versioning,
 is TreeAMR's `CODE.md`,
 ["Companion interface"](https://github.com/eschnett/TreeAMR.jl/blob/main/CODE.md#companion-interface): `Project.toml`
@@ -128,7 +129,7 @@ what cannot be recomputed, and nothing else:
 | Forest: `D`, the geometry type, `roots`, `periodic`, `reflecting`, `outflow`, `rotating` or `halfturn`, `extents` (bitwise, in the geometry type), `N`; for a forest of patches, each patch's roots and extents and the glue in place of `roots`, `periodic` and `extents`, and a symmetry of the patches' own (each patch's mirror labels and outflow faces, each glue column's turn, the turn's plane) | saved | the inputs the forest was built from |
 | Forest: the leaf list | saved | the only record of the mesh's history |
 | Forest: `generation` | not saved | a staleness counter, meaningless in another process |
-| Field set: element type, `nvars`, `G`, `centering`, `P`, `glue`, `parity`, `rotation` | saved | its layout |
+| Field set: element type, `nvars`, `G`, `centering`, `P`, `glue`, `parity`, `rotation`, `halfturn`, and its components where it is declared by them | saved | its layout |
 | Field set: the **own** points, in state-vector layout `(N + c_1, …, N + c_D, nvars, nblocks)`, each block's closed box (`c_d = 1` along a vertex-like dimension) | saved | the authoritative data |
 | Ghosts | rebuilt by `scatter!` and `fill_ghosts!` with the application's hook | derived from the own points |
 | `GhostSchedule`, `UnifySchedule`, `Operators`, the parity factors, the rotation tables, a `RotationPair` | rebuilt | derived, or the application's inputs |
@@ -538,6 +539,58 @@ refused as above.
 - The `glue` joins what the ranks agree on about a field set before a
   save.
 
+**Sets declared by components** (TreeAMR's M24 and M25; no format bump).
+A field set may name each variable as a component of a `TensorField`,
+`components = [ρ[], S[1], S[2]]`, and a component's index may be taken
+in a patch's chart basis, `TensorField(:A, 1; basis = :chart)`, as an
+edge's circulation or a face's flux on a forest of patches is. Such a
+set's components are saved as plain arrays in `fieldsets/<name>/`, each
+distinct field once and then each variable's field and indices, so that
+no Julia type is needed to read them:
+
+    fieldsets/<name>/    attrs: … [, tensor_name String[nt],
+                                    tensor_rank Int64[nt],
+                                    tensor_basis String[Σ rank],
+                                    tensor_group Int64[Σ rank],
+                                    component_tensor Int64[nvars],
+                                    component_index Int64[Σ rank of each
+                                                          variable's field]]
+
+`tensor_basis` is `"cartesian"` or `"chart"` for each index of each
+field in turn, and `tensor_group` its index group: 0 for none, `k` for
+the field's `k`th symmetric group, `-k` for its `k`th antisymmetric one.
+The load rebuilds each field with `TensorField` and each component by
+indexing it, and passes the components to the constructor in place of
+the keyword declarations.
+
+- **A Cartesian set keeps its keywords.** Its `parity`, `rotation` and
+  `halfturn`, which TreeAMR derives from the components, are saved
+  beside them as for any set, and the file lists nothing new, so that a
+  reader from before components loads it as the same set, declared by
+  keywords (checked with TreeIOHDF5 0.2.7 and TreeAMR 0.3.6). On a load
+  the components are the declaration, and the keywords they derive must
+  be the ones the file holds, or the file is refused as damaged.
+- **A chart set lists `chart_basis`.** A set with a chart index has no
+  keyword declaration, since a mirror reverses the chart axis its face is
+  normal to and that differs from patch to patch; its `parity`,
+  `rotation` and `halfturn` are `nothing`. A reader without components
+  would build it with no symmetry at all, so the file lists the feature
+  `chart_basis`, and such a reader refuses it by the feature (checked as
+  above). A chart set in a file without the feature, or with a keyword
+  declaration beside it, is refused as damaged.
+- **The six attributes go together**, and are checked against each other
+  and against `nvars`; a field or a component that `TensorField` refuses
+  is refused with its reason. The components, with each field's name,
+  rank, groups and bases, join what the ranks agree on about a field set
+  before a save.
+- **Only the declaration, never the tables.** The tables a set's fill
+  reads, one column per map of the forest's catalogue, follow from the
+  components and the forest, and their layout is TreeAMR's to change
+  (M25 changed it); a file holding them would tie itself to one
+  release's layout (Erik's decision, 2026-12-07, in TreeAMR's
+  `HISTORY.md`). A `SetGroup` is not saved either: the application
+  forms it again from the loaded members, as it forms a `RotationPair`.
+
 **Element types**.
 
 - **Native types** — `Float16`, `Float32`, `Float64`, the signed and
@@ -610,7 +663,10 @@ with the reason, and defaults are supplied where they are obvious.
   `interpolated_glue`, listed only by a file holding a set interpolated
   across a glue (see "Sets interpolated across a glue" above), and
   TreeAMR's M22 `closed_blocks`, listed only by a file holding a set
-  with a vertex-like dimension (see "Closed blocks" above).
+  with a vertex-like dimension (see "Closed blocks" above), and TreeAMR's
+  M25 `chart_basis`, listed only by a file holding a set with a
+  component in a patch's chart basis (see "Sets declared by components"
+  above).
 - **Refusals are `ArgumentError`s that say why.** They name the TreeAMR
   version that wrote the file, from `provenance`, and point to
   `checkpoint_environment(path, dir)`. That writes the stored
@@ -1204,15 +1260,17 @@ shared test code (`test/shared/TreeTests.jl`), which `test/runtests.jl`
 includes from the TreeAMR it tests against. `test/test_groups.jl` lists
 the helper files, every test file with its weight and tier, and the
 cores the MPI test keeps busy. Every test process includes the helpers
-first — TreeAMR's `oracles.jl`, `ghost_oracles.jl`, `wave.jl` and
-`burgers.jl`, copied verbatim, and `helpers/checkpoint.jl`, what the
-checkpoint files share — so every test file runs on its own:
+first — TreeAMR's `oracles.jl`, `tables.jl`, `ball.jl`,
+`ghost_oracles.jl`, `wave.jl` and `burgers.jl`, copied verbatim, and
+`helpers/checkpoint.jl`, what the checkpoint files share — so every test
+file runs on its own:
 
 | File | What it checks | Local run |
 |---|---|---|
 | `checkpoint_tests.jl` | the round trip over centerings, types and face kinds; the refusals; plain data; the fixtures | 93 s |
 | `restart_tests.jl` | restarts through regrids: the wave, Burgers, the rotating quadrant, the half plane; a unified state | 59 s |
 | `geometry_tests.jl` | rotating seams, half turns, element sets, forests of patches and their glue | 96 s |
+| `components_tests.jl` | sets declared by components: Cartesian ones with their keywords, chart groups on the half ball, the refusals | 24 s |
 | `device_tests.jl` | the device round trip: the CPU always, CUDA or Metal with `TREEAMR_TEST_BACKEND` | 7 s |
 | `partition_tests.jl` | a save over a communicator that lacks a verb is refused by its name | 1 s |
 | `mpi_tests.jl` | the MPI workload serially and at three and two ranks, with cross loads | 185 s |

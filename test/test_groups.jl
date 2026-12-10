@@ -8,8 +8,8 @@
 # oracles and its two test applications, copied verbatim, then what the
 # checkpoint test files share (`helpers/`), which calls nothing at
 # include time.
-const TEST_HELPERS = ["oracles.jl", "ghost_oracles.jl", "wave.jl", "burgers.jl",
-                      "helpers/checkpoint.jl"]
+const TEST_HELPERS = ["oracles.jl", "tables.jl", "ball.jl", "ghost_oracles.jl", "wave.jl",
+                      "burgers.jl", "helpers/checkpoint.jl"]
 
 # Every test file in the order a single process runs them, each a
 # `testfile`: its seconds at one thread, the first tier that runs it, and
@@ -21,6 +21,7 @@ const TEST_HELPERS = ["oracles.jl", "ghost_oracles.jl", "wave.jl", "burgers.jl",
 const TEST_FILES = [testfile("checkpoint_tests", 93),
                     testfile("restart_tests", 59),
                     testfile("geometry_tests", 96),
+                    testfile("components_tests", 20),
                     testfile("device_tests", 7),
                     testfile("partition_tests", 1),
                     testfile("mpi_tests", 185; spawns=true)]

@@ -693,7 +693,7 @@ reflecting face — so a test can show that each kind actually occurs.
 function mirror_counts(s::GhostSchedule)
     counts = Dict(:copy => 0, :restrict => 0, :prolong => 0)
     for g in Iterators.flatten((s.phase1, Iterators.flatten(s.phase2)))
-        g.factorcol == 0 || (counts[g.kind] += ntransfers(g))
+        scales(s.forest, g) && (counts[g.kind] += ntransfers(g))
     end
     return counts
 end
@@ -1833,7 +1833,7 @@ end
 Fill every owned point of every block of `fs` with [`arbitrary_value`](@ref) of
 `place(p, x)`, `p` the block's patch and `x` the point's exact position there
 ([`exact_point`](@ref)). Without `WithPatch` (M17 step 5) this is how two
-patches over one logical box are given different data.
+patches over one chart box are given different data.
 """
 function fill_patch_arbitrary!(fs::FieldSet{T,D}, place) where {T,D}
     # The own range, closed along a vertex-like dimension (M22).

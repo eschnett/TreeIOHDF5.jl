@@ -19,4 +19,5 @@ MPI = "0.20"
 MultiFloats = "3"
 
 [sources]
+TreeAMR = {url = "https://github.com/eschnett/TreeAMR.jl", rev = "eschnett-claude/treeamr-16-status-6f623a"}
 TreeIOHDF5 = {path = ".."}

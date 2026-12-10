@@ -201,9 +201,9 @@ would must be checked with the stress reproducers first.
   tags each registered version with the `DOCUMENTER_KEY` deploy key.
   Work on a branch, and do not commit, push, tag or register without
   being asked.
-- The test helpers `oracles.jl`, `ghost_oracles.jl`, `wave.jl` and
-  `burgers.jl` are verbatim copies of TreeAMR's; the `CODE.md` they cite
-  is TreeAMR's.
+- The test helpers `oracles.jl`, `tables.jl`, `ball.jl`,
+  `ghost_oracles.jl`, `wave.jl` and `burgers.jl` are verbatim copies of
+  TreeAMR's; the `CODE.md` they cite is TreeAMR's.
 - Julia 1.13 is the floor, as for TreeAMR (`HISTORY.md`, "The Julia
   floor"); CI tests 1.13 only. A pull request and a push to `main` run
   the quick tier on Linux, bounds checks forced, in two jobs; the gate

@@ -85,10 +85,16 @@ const READ_VERSIONS = (1, 2)
 # would take each block's data for `N` points a dimension, and a file of
 # such a set without it is of the half-open layout, which this reader
 # refuses (`read_layout`). A file of cell and element sets only is what
-# it was, and lists neither.
+# it was, and lists neither. `chart_basis` (TreeAMR's M25) is listed only
+# by a file holding a set with a component in a patch's chart basis, which
+# is declared by its components alone, its `parity`, `rotation` and
+# `halfturn` `nothing`: a reader without it would ignore the components
+# and build the set with no symmetry at all. A set declared by Cartesian
+# components keeps its keyword declarations too, so a reader without the
+# components loads it as the same set, and the file lists nothing for it.
 const FEATURES = ("brick", "rotating", "outflow", "symmetric_walls", "halfturn",
                   "elements", "patches", "interpolated_glue", "closed_blocks",
-                  "patch_symmetry")
+                  "patch_symmetry", "chart_basis")
 
 hasoutflow(forest::Forest) = any(f -> any(f), outflow_faces(forest))
 
@@ -118,7 +124,22 @@ features_of(forest::Forest, sets) =
      any(((_, fs, _),) -> fs.P > 0, sets) ? ["elements"] : String[];
      any(((_, fs, _),) -> fs.glue === :interpolate, sets) ? ["interpolated_glue"] :
      String[];
-     any(((_, fs, _),) -> any(==(1), staggers(fs)), sets) ? ["closed_blocks"] : String[]]
+     any(((_, fs, _),) -> any(==(1), staggers(fs)), sets) ? ["closed_blocks"] : String[];
+     any(((_, fs, _),) -> haschartindex(fs), sets) ? ["chart_basis"] : String[]]
+
+# The components a set is declared by (TreeAMR's M24), `nothing` for a set
+# declared by keywords, and for every set of a TreeAMR before 0.3.6.
+components_of(fs::FieldSet) = hasproperty(fs, :components) ? fs.components : nothing
+
+# The basis of each index of a tensor field: one symbol for all of them
+# before TreeAMR's M25, one per index since.
+index_bases(t) = t.basis isa Symbol ? fill(t.basis, t.rank) : t.basis
+
+# Whether a set has a component in a patch's chart basis (TreeAMR's M25).
+function haschartindex(fs::FieldSet)
+    cs = components_of(fs)
+    return cs !== nothing && any(c -> :chart in index_bases(c.field), cs)
+end
 
 # --- element types -------------------------------------------------------
 
@@ -1136,11 +1157,107 @@ function write_layout(parent, name, fs::FieldSet{T,D}) where {T,D}
         # Ghosts interpolated across a glue (TreeAMR's M20), where the set
         # has them.
         fs.glue === :copy || write_attribute(g, "glue", string(fs.glue))
+        # The tensor components the variables are declared as (TreeAMR's
+        # M24), where the set is declared by them.
+        cs = components_of(fs)
+        cs === nothing || write_components(g, cs)
         write_attribute(g, "range", "owned")
     finally
         close(g)
     end
     return nothing
+end
+
+# A set's components as plain arrays (CODE.md, "Sets declared by
+# components"): each distinct tensor field once, its name, rank, and per
+# index its basis and its index group (0 for none, `k` for the field's
+# `k`th symmetric group, `-k` for its `k`th antisymmetric one); then per
+# variable the field it is a component of and its indices, concatenated.
+function write_components(g, cs)
+    tensors = unique(c.field for c in cs)
+    write_attribute(g, "tensor_name", [String(t.name) for t in tensors])
+    write_attribute(g, "tensor_rank", Int64[t.rank for t in tensors])
+    write_attribute(g, "tensor_basis", [String(b) for t in tensors for b in index_bases(t)])
+    write_attribute(g, "tensor_group", Int64[group_label(t, i) for t in tensors
+                                             for i in 1:t.rank])
+    write_attribute(g, "component_tensor", Int64[findfirst(==(c.field), tensors)
+                                                 for c in cs])
+    write_attribute(g, "component_index", Int64[i for c in cs for i in c.indices])
+    return nothing
+end
+
+function group_label(t, i)
+    k = findfirst(((_, positions),) -> i in positions, t.groups)
+    return k === nothing ? 0 : first(t.groups[k]) ? -k : k
+end
+
+const COMPONENT_ATTRS = ("tensor_name", "tensor_rank", "tensor_basis", "tensor_group",
+                         "component_tensor", "component_index")
+
+# The components of a set from its group `g`, `nothing` for a set declared
+# by keywords. Every array is checked against the others, and each field
+# is rebuilt by `TensorField`, which refuses what no declaration gives.
+function read_components(g, nvars, what, note)
+    present = [hasattr(g, a) for a in COMPONENT_ATTRS]
+    any(present) || return nothing
+    damaged(why) = ArgumentError("$what $why: the file is damaged. " * note)
+    all(present) || throw(damaged(
+        "has the component attributes $(join(COMPONENT_ATTRS[present], ", ")) but not " *
+        "$(join(COMPONENT_ATTRS[.!present], ", ")), which are written together"))
+    names, ranks, bases, labels, which, indices =
+        map(a -> read_attribute(g, a), COMPONENT_ATTRS)
+    nt = length(names)
+    (ranks isa AbstractVector{<:Integer} && length(ranks) == nt && all(>=(0), ranks)) ||
+        throw(damaged("has the tensor ranks $(repr(ranks)) for $nt tensor fields"))
+    total = sum(ranks; init=0)
+    (length(bases) == total && length(labels) == total) || throw(damaged(
+        "has $(length(bases)) index bases and $(length(labels)) index groups for " *
+        "tensor fields of $total indices in all"))
+    (which isa AbstractVector{<:Integer} && length(which) == nvars &&
+     all(t -> 1 <= t <= nt, which)) || throw(damaged(
+        "names the tensor fields $(repr(which)) for its $nvars variables, of $nt"))
+    length(indices) == sum(t -> ranks[t], which; init=0) || throw(damaged(
+        "has $(length(indices)) component indices where its components' fields have " *
+        "$(sum(t -> ranks[t], which; init=0))"))
+    tensors = Vector{TensorField}(undef, nt)
+    offset = 0
+    for t in 1:nt
+        positions = offset .+ (1:Int(ranks[t]))
+        offset += Int(ranks[t])
+        tensors[t] = read_tensor(names[t], Int(ranks[t]), bases[positions],
+                                 labels[positions], damaged)
+    end
+    starts = cumsum([0; [tensors[which[v]].rank for v in 1:nvars]])
+    return map(1:nvars) do v
+        t = tensors[which[v]]
+        idx = Int.(indices[starts[v] .+ (1:t.rank)])
+        try
+            t[idx...]
+        catch e
+            e isa Union{ArgumentError,BoundsError} || rethrow()
+            throw(damaged("declares variable $v as the component $idx of " *
+                          "$(t.name), which TreeAMR refuses ($(sprint(showerror, e)))"))
+        end
+    end
+end
+
+function read_tensor(name, rank, bases, labels, damaged)
+    groups(sign) = Tuple(Tuple(findall(==(sign * k), labels))
+                         for k in sort(unique(sign .* filter(l -> sign * l > 0, labels))))
+    all(b -> b == "cartesian" || b == "chart", bases) || throw(damaged(
+        "gives the tensor field $name the index bases $(repr(bases)), not \"cartesian\" " *
+        "or \"chart\""))
+    # A field with Cartesian indices alone is given as the default, so that
+    # a TreeAMR before M25, which takes one symbol, reads it.
+    basis = all(==("cartesian"), bases) ? (;) : (; basis=Tuple(Symbol.(bases)))
+    return try
+        TensorField(Symbol(name), rank; symmetric=groups(1), antisymmetric=groups(-1),
+                    basis...)
+    catch e
+        e isa ArgumentError || rethrow()
+        throw(damaged("declares the tensor field $name, which TreeAMR refuses " *
+                      "($(e.msg))"))
+    end
 end
 
 # The layout of field set `name` from its group `g` in the index: the
@@ -1236,8 +1353,34 @@ function read_layout(g, name, ::Val{D}, types, context, features) where {D}
             "\"interpolated_glue\" that a file with such a set lists: the file is " *
             "damaged. " * note))
     end
+    # Declared by components (TreeAMR's M24): a set with a chart index
+    # (M25) by them alone, and the file says so by the feature.
+    components = read_components(g, nvars, what, note)
+    if components !== nothing && any(c -> :chart in index_bases(c.field), components)
+        "chart_basis" in features || throw(ArgumentError(
+            "$what has a component in a patch's chart basis, but the file does not list " *
+            "the feature \"chart_basis\" that a file with such a set lists: the file is " *
+            "damaged. " * note))
+        (parity === nothing && rotation === nothing && halfturn === nothing) ||
+            throw(ArgumentError(
+                "$what has a component in a patch's chart basis and also a `parity`, " *
+                "`rotation` or `halfturn`, which such a set does not have: the file is " *
+                "damaged. " * note))
+    end
     return (; name=String(name), T, F, limbs, nvars, G, centering, P, glue, parity,
-            rotation, halfturn)
+            rotation, halfturn, components)
+end
+
+# A set declared by components is rebuilt from them, and the keyword
+# declarations they derive must be the ones the file holds beside them.
+function check_declarations(fs, l, context)
+    (isequal(fs.parity, l.parity) && fs.rotation == l.rotation &&
+     fs.halfturn == l.halfturn) && return nothing
+    throw(ArgumentError(
+        "field set $(repr(l.name)) is declared by the components $(fs.components), which " *
+        "give the parity $(fs.parity), the rotation $(fs.rotation) and the half turn " *
+        "$(fs.halfturn), but the file holds $(l.parity), $(l.rotation) and " *
+        "$(l.halfturn) beside them: the file is damaged. " * writer_note(context)))
 end
 
 # How a field set's blocks are stored: the dimensions of one block in the
@@ -1626,7 +1769,15 @@ set_layout((name, fs, u)) =
      string(fs.glue),
      fs.parity === nothing ? "" : string(map(p -> map(parity_name, p), fs.parity)),
      fs.rotation === nothing ? "" : string(fs.rotation),
-     fs.halfturn === nothing ? "" : string(fs.halfturn), u === nothing)
+     fs.halfturn === nothing ? "" : string(fs.halfturn), u === nothing,
+     components_layout(components_of(fs)))
+
+# The components as the ranks compare them: each field with everything
+# that declares it, since two fields of one name may differ in basis.
+components_layout(::Nothing) = ""
+components_layout(cs) =
+    string([(c.field.name, c.field.rank, c.field.groups, index_bases(c.field), c.indices)
+            for c in cs])
 
 # The steps of "Checkpoints without parallel I/O" in CODE.md: the parts,
 # the index, the commit, the cleanup. Every rank runs this; each step
@@ -2257,9 +2408,12 @@ function load_from(f, meta, real, r::Ranks, path, types, backend, fieldsets)
     # would a caller's, and `statevector` places the pages by owner, which
     # is what decides their NUMA domain; the reads below only fill them.
     sets = map(layouts) do l
+        declaration = l.components === nothing ?
+                      (; parity=l.parity, rotation=l.rotation, halfturn=l.halfturn) :
+                      (; components=l.components)
         fs = FieldSet{l.T}(forest, l.nvars; G=l.G, centering=l.centering, P=l.P,
-                           glue=l.glue, parity=l.parity,
-                           rotation=l.rotation, halfturn=l.halfturn, backend=backend)
+                           glue=l.glue, backend=backend, declaration...)
+        l.components === nothing || check_declarations(fs, l, context)
         return (; fieldset=fs, state=statevector(fs))
     end
     table = read_parttable(root, version, n, names, context)
