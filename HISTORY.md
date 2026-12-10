@@ -604,6 +604,13 @@ Trillium's nodes (job 3064127): bounds-checked 113 s, on threads 100 s,
 the MPI test 75 s, with one `TreeIOHDF5 tests, ` line in each log and
 the groups under their labels.
 
+TreeAMR 0.3.8 (2026-12-10) makes a schedule's build on a forest of
+patches several times faster and builds the same schedule
+(eschnett/TreeAMR.jl#76). The companion interface is unchanged, so
+nothing changes here; 0.2.8 is the compat-only release that appends
+`=0.3.8`. Its gate ran on the release's own commit with TreeAMR 0.3.8
+resolved from General; the pull request has the jobs and their times.
+
 ## Cluster jobs
 
 On 2026-11-17 Erik asked for the Symmetry job scripts to become specs of
