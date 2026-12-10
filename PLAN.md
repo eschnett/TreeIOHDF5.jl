@@ -22,6 +22,7 @@
 - [Release for TreeAMR 0.3.6](#release-for-treeamr-036)
 - [Release 0.2.6](#release-026)
 - [Release for TreeAMR 0.3.7](#release-for-treeamr-037)
+- [Release for TreeAMR 0.3.8](#release-for-treeamr-038)
 
 ## Release 0.1.0
 
@@ -401,3 +402,16 @@ against TreeAMR 0.3.7's commit (`HISTORY.md`, "CI").
 1. Tag and register 0.2.7 (Erik's), after TreeAMR 0.3.7 resolves from
    General. *Done when* CI is green on GitHub and the package resolves
    from General with TreeAMR 0.3.7.
+
+## Release for TreeAMR 0.3.8
+
+TreeAMR 0.3.8 makes a schedule's build on a forest of patches several
+times faster and builds the same schedule (eschnett/TreeAMR.jl#76); the
+companion interface is unchanged, so nothing changes here. 0.2.8 is a
+compat-only release, `[compat] TreeAMR = "=0.3.3, =0.3.4, =0.3.5,
+=0.3.6, =0.3.7, =0.3.8"`; the gate tier passes against TreeAMR 0.3.8
+(`HISTORY.md`, "CI").
+
+1. Tag and register 0.2.8 (Erik's), after TreeAMR 0.3.8 resolves from
+   General. *Done when* CI is green on GitHub and the package resolves
+   from General with TreeAMR 0.3.8.
