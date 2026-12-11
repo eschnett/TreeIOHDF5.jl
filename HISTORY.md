@@ -251,10 +251,9 @@ declared by keywords, and a chart group's file is refused there by the
 feature. The tests that compared a restarted set's `factors` and
 `rotvars`, and the oracle that counted groups by `factorcol`, compare
 and count by M25's tables, through TreeAMR's `tables.jl`, copied as its
-other test helpers are. Until TreeAMR releases M25, the branch takes
-TreeAMR from M25's branch through `[sources]`, whose version after it
-merged TreeAMR 0.3.8 is 0.3.8, which 0.2.8 lists; the release appends
-M25's own version.
+other test helpers are. Until TreeAMR released M25, the branch took
+TreeAMR from M25's branch through `[sources]`; 0.2.9 takes it from
+General again and appends `=0.3.9`, the release that carries M25.
 
 ### M21: a symmetry of the patches' own
 
