@@ -16,6 +16,7 @@ records are in
 - [Checkpoint and restart](#checkpoint-and-restart)
   - [A limb type's name on Julia 1.14](#a-limb-types-name-on-julia-114)
   - [Every stored state unified](#every-stored-state-unified)
+  - [M25: sets declared by components](#m25-sets-declared-by-components)
   - [M21: a symmetry of the patches' own](#m21-a-symmetry-of-the-patches-own)
   - [M20: the appendix](#m20-the-appendix)
 - [Checkpoints over MPI](#checkpoints-over-mpi)
@@ -229,6 +230,30 @@ down or reserved: job 1488568, 1250 tests passed on 8 threads in 8 min
 12 s. Run first on Symmetry under its site Julia, 1.14.0-beta2, it
 failed 4 tests that name MultiFloats' type, which Julia 1.14 prints by
 its alias; that is fixed apart from this release (eschnett/TreeIOHDF5.jl#22).
+
+### M25: sets declared by components
+
+TreeAMR's M24 (0.3.6) let a field set be declared by its tensor
+components, from which it derived the keyword declarations; this package
+saved those keywords, so a set declared by components came back declared
+by keywords, and no `SetGroup`, which needs components, could be formed
+from it. TreeAMR's M25 (TreeGRRMHD's AMR-16) added components in a
+patch's chart basis, whose sets have no keyword declaration at all. Erik
+decided on 2026-12-07, in TreeAMR's review of M25, that this package
+saves the components of every set declared by them and lists a feature
+only for a file holding a chart set, rather than refusing chart sets or
+saving the derived tables, which would tie the file to a layout M25
+itself changed (TreeAMR's `HISTORY.md`, M25). The components are plain
+arrays beside the keywords (`CODE.md`, "Sets declared by components"),
+and the feature is `chart_basis`. Written by this branch, a Cartesian
+set's file loads in TreeIOHDF5 0.2.7 with TreeAMR 0.3.6 as the same set,
+declared by keywords, and a chart group's file is refused there by the
+feature. The tests that compared a restarted set's `factors` and
+`rotvars`, and the oracle that counted groups by `factorcol`, compare
+and count by M25's tables, through TreeAMR's `tables.jl`, copied as its
+other test helpers are. Until TreeAMR released M25, the branch took
+TreeAMR from M25's branch through `[sources]`; 0.2.9 takes it from
+General again and appends `=0.3.9`, the release that carries M25.
 
 ### M21: a symmetry of the patches' own
 

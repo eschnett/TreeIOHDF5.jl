@@ -86,8 +86,7 @@ end
     for (fs, back, n, u) in zip(sets, loaded, names, states)
         @test back.rotation == fs.rotation
         @test (back.G, back.centering, back.parity) == (fs.G, fs.centering, fs.parity)
-        @test Array(back.rotvars) == Array(fs.rotvars)
-        @test bytes(back.factors) == bytes(fs.factors)
+        @test same_tables(back.tables, fs.tables)
         @test bytes(ck.fieldsets[n].state) == bytes(u)
     end
 
@@ -348,8 +347,7 @@ end
     hook = boundary_by_coordinates(f)
     for (fs, back, n, u) in zip(sets, loaded, names, states)
         @test back.halfturn == fs.halfturn
-        @test Array(back.rotvars) == Array(fs.rotvars)
-        @test bytes(back.factors) == bytes(fs.factors)
+        @test same_tables(back.tables, fs.tables)
         @test bytes(ck.fieldsets[n].state) == bytes(u)
         fill_ghosts!(fs, GhostSchedule(fs, ops); boundary=hook)
         fill_ghosts!(back, GhostSchedule(back, ops); boundary=hook)
