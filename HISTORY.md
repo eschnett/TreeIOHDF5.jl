@@ -636,6 +636,13 @@ nothing changes here; 0.2.8 is the compat-only release that appends
 `=0.3.8`. Its gate ran on the release's own commit with TreeAMR 0.3.8
 resolved from General; the pull request has the jobs and their times.
 
+TreeAMR 0.3.10 (2026-12-11) gives a group's and a pair's members their
+own boundary hooks in `regrid!` (eschnett/TreeAMR.jl#81, TreeGRRMHD's
+AMR-22). The companion interface is unchanged, so nothing changes here;
+0.2.10 is the compat-only release that appends `=0.3.10`. Its gate ran
+on the release's own commit with TreeAMR 0.3.10 resolved from General;
+the pull request has the jobs and their times.
+
 ## Cluster jobs
 
 On 2026-11-17 Erik asked for the Symmetry job scripts to become specs of
