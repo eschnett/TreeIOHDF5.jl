@@ -24,6 +24,7 @@
 - [Release for TreeAMR 0.3.7](#release-for-treeamr-037)
 - [Release for TreeAMR 0.3.8](#release-for-treeamr-038)
 - [Release for TreeAMR 0.3.9](#release-for-treeamr-039)
+- [Release for TreeAMR 0.3.10](#release-for-treeamr-0310)
 
 ## Release 0.1.0
 
@@ -430,3 +431,16 @@ and appends `=0.3.9`; the gate tier passes against TreeAMR 0.3.9.
 1. Tag and register 0.2.9 (Erik's), after TreeAMR 0.3.9 resolves from
    General. *Done when* CI is green on GitHub and the package resolves
    from General with TreeAMR 0.3.9.
+
+## Release for TreeAMR 0.3.10
+
+TreeAMR 0.3.10 gives a group's and a pair's members their own boundary
+hooks in `regrid!` (eschnett/TreeAMR.jl#81, TreeGRRMHD's AMR-22); the
+companion interface is unchanged, so nothing changes here. 0.2.10 is a
+compat-only release, `[compat] TreeAMR = "=0.3.3, =0.3.4, =0.3.5,
+=0.3.6, =0.3.7, =0.3.8, =0.3.9, =0.3.10"`; the gate tier passes against
+TreeAMR 0.3.10 (`HISTORY.md`, "CI").
+
+1. Tag and register 0.2.10 (Erik's), after TreeAMR 0.3.10 resolves from
+   General. *Done when* CI is green on GitHub and the package resolves
+   from General with TreeAMR 0.3.10.
