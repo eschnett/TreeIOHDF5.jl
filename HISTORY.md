@@ -643,6 +643,14 @@ AMR-22). The companion interface is unchanged, so nothing changes here;
 on the release's own commit with TreeAMR 0.3.10 resolved from General;
 the pull request has the jobs and their times.
 
+TreeAMR 0.3.11 (2026-12-12) compiles point location and the chain rule
+through an atlas on a device for a forest of patches without folds, the
+full thirteen-patch ball (eschnett/TreeAMR.jl#83). The companion
+interface is unchanged, so nothing changes here; 0.2.11 is the
+compat-only release that appends `=0.3.11`. Its gate ran on the
+release's own commit with TreeAMR 0.3.11 resolved from General; the pull
+request has the jobs and their times.
+
 ## Cluster jobs
 
 On 2026-11-17 Erik asked for the Symmetry job scripts to become specs of
