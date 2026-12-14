@@ -651,6 +651,15 @@ compat-only release that appends `=0.3.11`. Its gate ran on the
 release's own commit with TreeAMR 0.3.11 resolved from General; the pull
 request has the jobs and their times.
 
+TreeAMR 0.3.12 (2026-12-14) takes a group or a pair as an element of
+`adapt_to_initial_data!`'s several-set form (eschnett/TreeAMR.jl#89,
+TreeGRRMHD's AMR-23), and adds `kept_blocks`, which blocks a regrid
+keeps at their level beside a glue (eschnett/TreeAMR.jl#90). The
+companion interface is unchanged, so nothing changes here; 0.2.12 is the
+compat-only release that appends `=0.3.12`. Its gate ran on the
+release's own commit with TreeAMR 0.3.12 resolved from General; the pull
+request has the jobs and their times.
+
 ## Cluster jobs
 
 On 2026-11-17 Erik asked for the Symmetry job scripts to become specs of

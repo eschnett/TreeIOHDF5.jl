@@ -26,6 +26,7 @@
 - [Release for TreeAMR 0.3.9](#release-for-treeamr-039)
 - [Release for TreeAMR 0.3.10](#release-for-treeamr-0310)
 - [Release for TreeAMR 0.3.11](#release-for-treeamr-0311)
+- [Release for TreeAMR 0.3.12](#release-for-treeamr-0312)
 
 ## Release 0.1.0
 
@@ -459,3 +460,17 @@ nothing changes here. 0.2.11 is a compat-only release, `[compat] TreeAMR
 1. Tag and register 0.2.11 (Erik's), after TreeAMR 0.3.11 resolves from
    General. *Done when* CI is green on GitHub and the package resolves
    from General with TreeAMR 0.3.11.
+
+## Release for TreeAMR 0.3.12
+
+TreeAMR 0.3.12 takes a group or a pair as an element of
+`adapt_to_initial_data!`'s several-set form (eschnett/TreeAMR.jl#89,
+TreeGRRMHD's AMR-23), and adds `kept_blocks` (eschnett/TreeAMR.jl#90);
+the companion interface is unchanged, so nothing changes here. 0.2.12 is a compat-only release, `[compat] TreeAMR =
+"=0.3.3, =0.3.4, =0.3.5, =0.3.6, =0.3.7, =0.3.8, =0.3.9, =0.3.10,
+=0.3.11, =0.3.12"`; the gate tier passes against TreeAMR 0.3.12
+(`HISTORY.md`, "CI").
+
+1. Tag and register 0.2.12 (Erik's), after TreeAMR 0.3.12 resolves from
+   General. *Done when* CI is green on GitHub and the package resolves
+   from General with TreeAMR 0.3.12.
