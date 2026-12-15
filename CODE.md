@@ -10,8 +10,9 @@ M9a, distributed in its M7 step 6b); how it got here is in
 [HISTORY.md](HISTORY.md), and TreeAMR's milestone records are in
 [TreeAMR's HISTORY.md](https://github.com/eschnett/TreeAMR.jl/blob/main/HISTORY.md#milestones).
 
-**Status.** Implemented, and tested against TreeAMR 0.3.3, 0.3.4, 0.3.5, 0.3.6, 0.3.7, 0.3.8, 0.3.9, 0.3.10, 0.3.11 and 0.3.12,
-on Julia 1.13; what is left, the downstreams, is in [PLAN.md](PLAN.md).
+**Status.** Implemented, and tested against TreeAMR 0.3.3, 0.3.4, 0.3.5, 0.3.6, 0.3.7, 0.3.8, 0.3.9, 0.3.10, 0.3.11, 0.3.12 and 0.4.0,
+on Julia 1.13; 0.4.0 needs KernelAbstractions 0.10, whose CPU is PoCL, so a
+function the tests hand to a kernel is device code on the CPU too; what is left, the downstreams, is in [PLAN.md](PLAN.md).
 
 **Contents**
 
@@ -1263,7 +1264,11 @@ cores the MPI test keeps busy. Every test process includes the helpers
 first — TreeAMR's `oracles.jl`, `tables.jl`, `ball.jl`,
 `ghost_oracles.jl`, `wave.jl` and `burgers.jl`, copied verbatim, and
 `helpers/checkpoint.jl`, what the checkpoint files share — so every test
-file runs on its own:
+file runs on its own. **(open)** `ghost_oracles.jl` differs from
+TreeAMR's 0.4.0 copy in one line, `outofplane_factor`'s `π` formed
+through `Float64`, which the `Float32x2` cases here need in a kernel and
+TreeAMR's tests do not; it is verbatim again once TreeAMR's copy takes
+the line:
 
 | File | What it checks | Local run |
 |---|---|---|

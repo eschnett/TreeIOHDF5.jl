@@ -660,6 +660,29 @@ compat-only release that appends `=0.3.12`. Its gate ran on the
 release's own commit with TreeAMR 0.3.12 resolved from General; the pull
 request has the jobs and their times.
 
+TreeAMR 0.4.0 (eschnett/TreeAMR.jl#92, TreeAMR's M18) moves to
+KernelAbstractions 0.10, whose CPU backend is PoCL: every function a
+kernel calls is device code on the CPU too. The companion interface and
+`src/` are unchanged; the tests were not. A first gate against TreeAMR's
+branch, before any change here (2026-12-15, on Symmetry), failed four
+testsets of `geometry_tests.jl`. Two were the copy of `ghost_oracles.jl`
+and a closure in `rotating_checkpoint_sets` capturing `other` as a
+`Symbol`, which no kernel takes ("passing non-bitstype argument");
+TreeAMR's 0.4.0 copies of `ghost_oracles.jl` and `ball.jl` capture
+`Val(other)` and allocate nothing, and the closure here does the same.
+The other two were the `Float32x2` cases of the rotating and half-turn
+checkpoints: a kernel compiles `outofplane_factor` for every `other`, its
+periodic branch included, where `π * t` forms `π` in `Float32x2` through
+`BigFloat` (`mpfr_const_pi`). That branch now converts the host's
+`Float64(π)`, the same `Float64` value; TreeAMR's tests pass no
+`Float32x2` there, so its copy does not have the line yet. The suite's
+own failure in that log, a process that did not succeed, was the process
+that ran `geometry_tests.jl`. 0.2.13 appends `=0.4.0` and requires
+KernelAbstractions 0.10; until 0.4.0 is registered, `[sources]` in
+`Project.toml` and `test/Project.toml` name TreeAMR's branch, since
+`Pkg.test` resolves the package's own environment first. The pull request
+has the gate's jobs and their times.
+
 ## Cluster jobs
 
 On 2026-11-17 Erik asked for the Symmetry job scripts to become specs of

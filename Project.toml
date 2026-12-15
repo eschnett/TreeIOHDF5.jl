@@ -1,6 +1,6 @@
 name = "TreeIOHDF5"
 uuid = "49af10b2-b28a-4989-bafa-527ac30d3246"
-version = "0.2.12"
+version = "0.2.13"
 authors = ["Erik Schnetter <schnetter@gmail.com>"]
 
 [deps]
@@ -12,6 +12,9 @@ TreeAMR = "91bc416d-811c-44c1-9bc4-b9c8bbdbbd08"
 [compat]
 CRC32c = "1"
 HDF5 = "0.17"
-KernelAbstractions = "0.9.42"
-TreeAMR = "=0.3.3, =0.3.4, =0.3.5, =0.3.6, =0.3.7, =0.3.8, =0.3.9, =0.3.10, =0.3.11, =0.3.12"
+KernelAbstractions = "0.10"
+TreeAMR = "=0.3.3, =0.3.4, =0.3.5, =0.3.6, =0.3.7, =0.3.8, =0.3.9, =0.3.10, =0.3.11, =0.3.12, =0.4.0"
 julia = "1.13"
+
+[sources]
+TreeAMR = {url = "https://github.com/eschnett/TreeAMR.jl", rev = "eschnett-claude/amdgpu-kernel-abstractions-conflict-e9f786"}

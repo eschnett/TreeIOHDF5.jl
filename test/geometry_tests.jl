@@ -28,7 +28,8 @@ function rotating_checkpoint_sets(::Val{D}, ::Type{T}; other, p=4, poly=0) where
                      centering=vertexcentered(D), rotation=vector_rotation(D, rotating),
                      parity=vector_parity(D, rotating, other))
     field(x, k) = covariant_vector(x[d1], x[d2], k; poly=poly)
-    zf(x, odd) = outofplane_factor(x, D, rotating, other, odd; poly=poly)
+    ov = Val(other)                     # not a `Symbol`: runs in a kernel (M18)
+    zf(x, odd) = outofplane_factor(x, D, rotating, ov, odd; poly=poly)
     fa = (x, v) -> v == 1 ? field(x, 1)[1] * zf(x, false) : field(x, 2)[1] * zf(x, true)
     fb = (x, v) -> v == 1 ? field(x, 2)[2] * zf(x, true) : field(x, 1)[2] * zf(x, false)
     parity(odd) = other === :reflect_lo ?
