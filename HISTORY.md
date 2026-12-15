@@ -678,10 +678,12 @@ periodic branch included, where `π * t` forms `π` in `Float32x2` through
 `Float32x2` there, so its copy does not have the line yet. The suite's
 own failure in that log, a process that did not succeed, was the process
 that ran `geometry_tests.jl`. 0.2.13 appends `=0.4.0` and requires
-KernelAbstractions 0.10; until 0.4.0 is registered, `[sources]` in
-`Project.toml` and `test/Project.toml` name TreeAMR's branch, since
-`Pkg.test` resolves the package's own environment first. The pull request
-has the gate's jobs and their times.
+KernelAbstractions 0.10. Until 0.4.0 was registered (2026-12-15),
+`[sources]` in `Project.toml` and `test/Project.toml` named TreeAMR's
+branch, since `Pkg.test` resolves the package's own environment first,
+and the gate passed against it; its gate ran again on the release's own
+commit with TreeAMR 0.4.0 resolved from General. The pull request has the
+jobs and their times.
 
 ## Cluster jobs
 

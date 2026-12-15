@@ -489,18 +489,12 @@ rotating checkpoint's own out-of-plane factor captures `Val(other)`, not
 the `Symbol`. 0.2.13 has `[compat] TreeAMR = "=0.3.3, …, =0.3.12,
 =0.4.0"` and `KernelAbstractions = "0.10"` (TreeAMR 0.3 requires
 KernelAbstractions 0.9, so 0.2.13 resolves with 0.4.0 only, and 0.2.12
-stays the release for 0.3); the gate tier passes against
-TreeAMR's branch, which `[sources]` in `Project.toml` and
-`test/Project.toml` names while 0.4.0 is unregistered (`HISTORY.md`,
-"CI"): `Pkg.test`, the local run's and CI's, resolves the package's own
-environment first.
+stays the release for 0.3); the gate tier passes against TreeAMR 0.4.0
+resolved from General (`HISTORY.md`, "CI").
 
-1. Drop `[sources] TreeAMR` from `Project.toml` and `test/Project.toml`
-   once TreeAMR 0.4.0 is registered, and run the gate against it from
-   General. *Done when* the gate passes on that commit.
-2. Tag and register 0.2.13 (Erik's), after TreeAMR 0.4.0 resolves from
+1. Tag and register 0.2.13 (Erik's), after TreeAMR 0.4.0 resolves from
    General. *Done when* CI is green on GitHub and the package resolves
    from General with TreeAMR 0.4.0.
-3. TreeAMR's `test/ghost_oracles.jl` takes `outofplane_factor`'s `π`
+2. TreeAMR's `test/ghost_oracles.jl` takes `outofplane_factor`'s `π`
    through `Float64`, so that the copy here is verbatim again. *Done
    when* the two files differ only in the copy's two header lines.
