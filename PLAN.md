@@ -495,6 +495,3 @@ resolved from General (`HISTORY.md`, "CI").
 1. Tag and register 0.2.13 (Erik's), after TreeAMR 0.4.0 resolves from
    General. *Done when* CI is green on GitHub and the package resolves
    from General with TreeAMR 0.4.0.
-2. TreeAMR's `test/ghost_oracles.jl` takes `outofplane_factor`'s `π`
-   through `Float64`, so that the copy here is verbatim again. *Done
-   when* the two files differ only in the copy's two header lines.

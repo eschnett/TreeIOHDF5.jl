@@ -1264,11 +1264,7 @@ cores the MPI test keeps busy. Every test process includes the helpers
 first — TreeAMR's `oracles.jl`, `tables.jl`, `ball.jl`,
 `ghost_oracles.jl`, `wave.jl` and `burgers.jl`, copied verbatim, and
 `helpers/checkpoint.jl`, what the checkpoint files share — so every test
-file runs on its own. **(open)** `ghost_oracles.jl` differs from
-TreeAMR's 0.4.0 copy in one line, `outofplane_factor`'s `π` formed
-through `Float64`, which the `Float32x2` cases here need in a kernel and
-TreeAMR's tests do not; it is verbatim again once TreeAMR's copy takes
-the line:
+file runs on its own:
 
 | File | What it checks | Local run |
 |---|---|---|
