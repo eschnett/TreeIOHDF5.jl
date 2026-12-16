@@ -675,7 +675,9 @@ checkpoints: a kernel compiles `outofplane_factor` for every `other`, its
 periodic branch included, where `π * t` forms `π` in `Float32x2` through
 `BigFloat` (`mpfr_const_pi`). That branch now converts the host's
 `Float64(π)`, the same `Float64` value; TreeAMR's tests pass no
-`Float32x2` there, so its copy does not have the line yet. The suite's
+`Float32x2` there, and its copy took the line later, in
+eschnett/TreeAMR.jl#94 (2026-12-16), which made the copy here verbatim
+again. The suite's
 own failure in that log, a process that did not succeed, was the process
 that ran `geometry_tests.jl`. 0.2.13 appends `=0.4.0` and requires
 KernelAbstractions 0.10. Until 0.4.0 was registered (2026-12-15),
