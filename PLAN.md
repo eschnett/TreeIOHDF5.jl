@@ -27,6 +27,7 @@
 - [Release for TreeAMR 0.3.10](#release-for-treeamr-0310)
 - [Release for TreeAMR 0.3.11](#release-for-treeamr-0311)
 - [Release for TreeAMR 0.3.12](#release-for-treeamr-0312)
+- [Release for TreeAMR 0.4.0](#release-for-treeamr-040)
 
 ## Release 0.1.0
 
@@ -474,3 +475,26 @@ the companion interface is unchanged, so nothing changes here. 0.2.12 is a compa
 1. Tag and register 0.2.12 (Erik's), after TreeAMR 0.3.12 resolves from
    General. *Done when* CI is green on GitHub and the package resolves
    from General with TreeAMR 0.3.12.
+
+## Release for TreeAMR 0.4.0
+
+TreeAMR 0.4.0 moves to KernelAbstractions 0.10, whose CPU backend is
+PoCL, so every function a kernel calls compiles as device code on the
+CPU too (eschnett/TreeAMR.jl#92, TreeAMR's M18); no name, argument or
+keyword changed, so the companion interface and `src/` are unchanged.
+The tests' kernel functions are device code now: `ghost_oracles.jl` and
+`ball.jl` are TreeAMR's 0.4.0 copies, `outofplane_factor` forms `π`
+through `Float64` (a `Float32x2` forms it through `BigFloat`), and the
+rotating checkpoint's own out-of-plane factor captures `Val(other)`, not
+the `Symbol`. 0.2.13 has `[compat] TreeAMR = "=0.3.3, …, =0.3.12,
+=0.4.0"` and `KernelAbstractions = "0.10"` (TreeAMR 0.3 requires
+KernelAbstractions 0.9, so 0.2.13 resolves with 0.4.0 only, and 0.2.12
+stays the release for 0.3); the gate tier passes against TreeAMR 0.4.0
+resolved from General (`HISTORY.md`, "CI").
+
+1. Tag and register 0.2.13 (Erik's), after TreeAMR 0.4.0 resolves from
+   General. *Done when* CI is green on GitHub and the package resolves
+   from General with TreeAMR 0.4.0.
+2. TreeAMR's `test/ghost_oracles.jl` takes `outofplane_factor`'s `π`
+   through `Float64`, so that the copy here is verbatim again. *Done
+   when* the two files differ only in the copy's two header lines.
