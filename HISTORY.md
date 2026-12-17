@@ -687,6 +687,16 @@ and the gate passed against it; its gate ran again on the release's own
 commit with TreeAMR 0.4.0 resolved from General. The pull request has the
 jobs and their times.
 
+TreeAMR 0.4.1 (2026-12-17, eschnett/TreeAMR.jl#95) caps a CPU launch by
+owner at 64 work-items a workgroup, which stops the PoCL crash
+TreeGRRMHD met in its stage solve. The companion interface is unchanged,
+so nothing changes here; 0.2.14 is the compat-only release that appends
+`=0.4.1`. Before TreeAMR's merge its gate passed against TreeAMR's
+branch (2026-12-16, Symmetry: threads 216 s, MPI 311 s, bounds-checked
+203 s); its gate ran again on the release's own commit with TreeAMR
+0.4.1 resolved from General. The pull request has the jobs and their
+times.
+
 ## Cluster jobs
 
 On 2026-11-17 Erik asked for the Symmetry job scripts to become specs of
