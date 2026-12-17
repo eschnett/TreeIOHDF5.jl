@@ -10,8 +10,8 @@ M9a, distributed in its M7 step 6b); how it got here is in
 [HISTORY.md](HISTORY.md), and TreeAMR's milestone records are in
 [TreeAMR's HISTORY.md](https://github.com/eschnett/TreeAMR.jl/blob/main/HISTORY.md#milestones).
 
-**Status.** Implemented, and tested against TreeAMR 0.3.3, 0.3.4, 0.3.5, 0.3.6, 0.3.7, 0.3.8, 0.3.9, 0.3.10, 0.3.11, 0.3.12 and 0.4.0,
-on Julia 1.13; 0.4.0 needs KernelAbstractions 0.10, whose CPU is PoCL, so a
+**Status.** Implemented, and tested against TreeAMR 0.3.3, 0.3.4, 0.3.5, 0.3.6, 0.3.7, 0.3.8, 0.3.9, 0.3.10, 0.3.11, 0.3.12, 0.4.0 and
+0.4.1, on Julia 1.13; 0.4 needs KernelAbstractions 0.10, whose CPU is PoCL, so a
 function the tests hand to a kernel is device code on the CPU too; what is left, the downstreams, is in [PLAN.md](PLAN.md).
 
 **Contents**

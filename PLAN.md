@@ -28,6 +28,7 @@
 - [Release for TreeAMR 0.3.11](#release-for-treeamr-0311)
 - [Release for TreeAMR 0.3.12](#release-for-treeamr-0312)
 - [Release for TreeAMR 0.4.0](#release-for-treeamr-040)
+- [Release for TreeAMR 0.4.1](#release-for-treeamr-041)
 
 ## Release 0.1.0
 
@@ -495,3 +496,16 @@ resolved from General (`HISTORY.md`, "CI").
 1. Tag and register 0.2.13 (Erik's), after TreeAMR 0.4.0 resolves from
    General. *Done when* CI is green on GitHub and the package resolves
    from General with TreeAMR 0.4.0.
+
+## Release for TreeAMR 0.4.1
+
+TreeAMR 0.4.1 caps a CPU launch by owner at 64 work-items a workgroup
+(eschnett/TreeAMR.jl#95), which stops a PoCL crash TreeGRRMHD met with a
+heavy kernel; the companion interface is unchanged, so nothing changes
+here. 0.2.14 is a compat-only release, `[compat] TreeAMR = "=0.3.3, …,
+=0.3.12, =0.4.0, =0.4.1"`; the gate tier passes against TreeAMR 0.4.1
+(`HISTORY.md`, "CI").
+
+1. Tag and register 0.2.14 (Erik's), after TreeAMR 0.4.1 resolves from
+   General. *Done when* CI is green on GitHub and the package resolves
+   from General with TreeAMR 0.4.1.
