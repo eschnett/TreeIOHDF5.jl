@@ -1,35 +1,28 @@
 """
     TreeIOHDF5
 
-Checkpoint and restart for TreeAMR meshes, through HDF5: the forest, the
-field sets an application evolves and its own plain data, written to one
-file serially or to an index and one part file per I/O process over MPI,
-and read back exactly on any thread count, rank count and backend.
+Deprecated. The checkpoints are TreeAMR's own again since TreeAMR 0.4.2
+(its milestone M26): `save_checkpoint`, `load_checkpoint`, `write_plain`,
+`read_plain` and `checkpoint_environment` are TreeAMR's exports,
+implemented in TreeAMR's HDF5 extension, which loads with `using HDF5`.
+From TreeAMR 0.2.0 to 0.4.1 they were this package's.
 
-See `CODE.md` in the package root for the file format and the reasons
-behind it.
+This last release re-exports TreeAMR's five functions under their own
+names — the same bindings, so `using TreeAMR, TreeIOHDF5` names one
+`save_checkpoint` and `TreeIOHDF5.save_checkpoint` is TreeAMR's — and
+loads HDF5, so that an application that loads TreeIOHDF5 runs unchanged
+on TreeAMR 0.4. Replace `using TreeIOHDF5` by `using HDF5` before TreeAMR
+0.5, which this package does not accept; TreeAMR's migration note,
+"Moving the checkpoints into TreeAMR", lists the changes. Files are
+unaffected: TreeAMR reads every file this package wrote.
 """
 module TreeIOHDF5
 
-using HDF5: HDF5, API, h5open, create_group, create_dataset, dataspace, attributes,
-            read_attribute, write_attribute, write_dataset, copy_object, create_external
-using KernelAbstractions: CPU, Backend, get_backend
-using CRC32c: crc32c
-using TreeAMR
-# TreeAMR's companion interface: internals that a package providing
-# infrastructure on TreeAMR may use, and a physics package may not. They
-# are not covered by TreeAMR's semantic versioning, which is why
-# `Project.toml` lists the exact TreeAMR versions this package was tested
-# against (TreeAMR's `CODE.md`, "Companion interface").
-using TreeAMR: threaded_foreach, tohost, samebackend, Communicator, commrank, commsize,
-               allgather, allgatherv, bcast, commnodes, isend, irecv, waitall,
-               equalsplit, equalsplit_part, ForestDigest, digest_verdict, layouthash,
-               hasrotating, rotating_dims, ishalfturn, halfturn_dims, reflecting_faces,
-               outflow_faces, patch_keywords
+using TreeAMR: TreeAMR, save_checkpoint, load_checkpoint, write_plain, read_plain,
+               checkpoint_environment
+# Loading HDF5 loads TreeAMR's HDF5 extension, which implements the five.
+import HDF5
 
 export save_checkpoint, load_checkpoint, write_plain, read_plain, checkpoint_environment
-
-include("api.jl")
-include("hdf5.jl")
 
 end
