@@ -4,6 +4,12 @@ How the checkpoints got where they are: the decisions and their dates,
 the designs tried and replaced, and measurements of code that no longer
 exists. The current design is in [CODE.md](CODE.md).
 
+**The design document cited below.** Until 0.2.15 this package's
+`CODE.md` held the checkpoints' design; with the return to TreeAMR it
+went to TreeAMR's `CODE.md`, as "Checkpoint and restart" and
+"Checkpoints over MPI", and a section of `CODE.md` named below is
+there now.
+
 **Step numbers.** "M9a", "M7 step 6", "step 6b" and the like are the
 milestones and steps of TreeAMR, under which this code was built; their
 records are in
@@ -12,6 +18,7 @@ records are in
 **Contents**
 
 - [The split from TreeAMR](#the-split-from-treeamr)
+- [The return to TreeAMR](#the-return-to-treeamr)
 - [The Julia floor](#the-julia-floor)
 - [Checkpoint and restart](#checkpoint-and-restart)
   - [A limb type's name on Julia 1.14](#a-limb-types-name-on-julia-114)
@@ -43,6 +50,22 @@ Outflow faces came to TreeAMR on 2026-10-13 (TreeAMR's `HISTORY.md`,
 of face kinds, so the field this package read, `forest.reflecting`, went
 away; it reads `reflecting_faces` and `outflow_faces` instead, and its
 files gained the `outflow` attribute and feature.
+
+## The return to TreeAMR
+
+On 2026-12-19 Erik decided that the split had been a mistake: the two
+packages stayed too tightly coupled. Of this package's 26 releases in
+the ten weeks after it, 13 changed nothing in `src/` and only appended a
+TreeAMR version to the exact-version list, and every other one followed
+a TreeAMR milestone whose format decisions were taken in TreeAMR's
+design. The checkpoints went back to TreeAMR in its 0.4.2, as its HDF5
+extension (TreeAMR's M26; its `HISTORY.md`, "Code structure", has the
+record and the decisions). The code, its tests, its design and this
+history were copied into TreeAMR from be81e82 (0.2.14), without their
+git history, which stays here. This package's last release, 0.2.15,
+re-exports TreeAMR's functions as the same bindings, so that the
+downstreams run unchanged on TreeAMR 0.4, and takes an ordinary bound on
+TreeAMR, since it uses exports only.
 
 ## The Julia floor
 
@@ -377,7 +400,7 @@ included, which is what "No coordinates, and no partition" was for.
 - *Collective metadata.* Every rank creates every group, dataset and
   attribute with the same arguments, which the layout keeps to a fixed
   dozen or so at any rank count (see "Parallel I/O and M7" under
-  [Checkpoint and restart](CODE.md#checkpoint-and-restart)). Attribute values
+  [Checkpoint and restart](https://github.com/eschnett/TreeAMR.jl/blob/main/CODE.md#checkpoint-and-restart)). Attribute values
   must agree, so the provenance is formed on rank 0 and broadcast,
   since `created`, `hostname` and `nthreads` differ between ranks. It
   gains `nranks` (decided 2026-10-01 with Erik), an additive field
