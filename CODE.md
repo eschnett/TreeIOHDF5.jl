@@ -46,6 +46,4 @@ binding, and TreeAMR's HDF5 extension is loaded; a fresh process that
 loads both packages prints no warning and finds one `save_checkpoint`;
 and a checkpoint round-trips through the re-exports, recording no
 `treeiohdf5_version`. The checkpoints' own tests, the files this package
-wrote among them, are TreeAMR's `test/checkpoint_*`. Until TreeAMR 0.4.2
-is registered, `Project.toml`, `test/Project.toml` and `docs/Project.toml`
-take TreeAMR from its pull request's branch through `[sources]`.
+wrote among them, are TreeAMR's `test/checkpoint_*`.

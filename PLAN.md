@@ -528,13 +528,12 @@ this release). This release re-exports TreeAMR's functions
    documentation build pass, and the four downstreams that checkpoint
    pass their suites against this branch and TreeAMR's with their
    `[compat]` unchanged (TreeHydro and TreeGRRMHD passed on 2026-12-19;
-   TreeGeneralizedHarmonic needs its own guard test changed first;
-   TreeWaveGR fails a test that fails without M26 too; TreeAMR's
-   `HISTORY.md`, "Downstream checks").
-2. **The release.** After TreeAMR 0.4.2 is registered: the `[sources]`
-   entries for TreeAMR come out of the three `Project.toml`, the suite
-   runs against the registered TreeAMR, and 0.2.15 is tagged and
-   registered. *Done when* it resolves from General beside TreeAMR
+   TreeGeneralizedHarmonic's guard test was changed for it in
+   eschnett/TreeGeneralizedHarmonic.jl#57; TreeWaveGR fails a test that
+   fails without M26 too; TreeAMR's `HISTORY.md`, "Downstream checks").
+2. **The release.** TreeAMR comes from General now, without `[sources]`
+   entries for its branch; what remains is to merge, and to tag and
+   register 0.2.15. *Done when* it resolves from General beside TreeAMR
    0.4.2.
 3. **The archive.** Erik archives the repository once the downstreams
    no longer depend on it, or at TreeAMR 0.5 at the latest.
