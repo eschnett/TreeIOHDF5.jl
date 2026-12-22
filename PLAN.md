@@ -1,5 +1,9 @@
 # TreeIOHDF5.jl — Plan
 
+**The design document cited below.** The releases before 0.2.15 cite
+this package's `CODE.md` as it was; its sections are TreeAMR's `CODE.md`
+now, under "Checkpoint and restart" and "Checkpoints over MPI".
+
 **Contents**
 
 - [Release 0.1.0](#release-010)
@@ -29,6 +33,7 @@
 - [Release for TreeAMR 0.3.12](#release-for-treeamr-0312)
 - [Release for TreeAMR 0.4.0](#release-for-treeamr-040)
 - [Release for TreeAMR 0.4.1](#release-for-treeamr-041)
+- [Release 0.2.15, the last](#release-0215-the-last)
 
 ## Release 0.1.0
 
@@ -509,3 +514,27 @@ here. 0.2.14 is a compat-only release, `[compat] TreeAMR = "=0.3.3, …,
 1. Tag and register 0.2.14 (Erik's), after TreeAMR 0.4.1 resolves from
    General. *Done when* CI is green on GitHub and the package resolves
    from General with TreeAMR 0.4.1.
+
+## Release 0.2.15, the last
+
+The checkpoints go back to TreeAMR in its 0.4.2 (TreeAMR's M26,
+eschnett/TreeAMR.jl#98, whose `PLAN.md` has the whole plan, step 8 being
+this release). This release re-exports TreeAMR's functions
+([CODE.md](CODE.md#what-the-last-release-is)).
+
+1. **The branch.** `src/` keeps the re-exports, the tests check them,
+   and the implementation, its tests, `bench/`, `jobs/`, `ci/` and the
+   tiered CI went to TreeAMR or away. *Done when* the tests and the
+   documentation build pass, and the four downstreams that checkpoint
+   pass their suites against this branch and TreeAMR's with their
+   `[compat]` unchanged (TreeHydro and TreeGRRMHD passed on 2026-12-19;
+   TreeGeneralizedHarmonic's guard test was changed for it in
+   eschnett/TreeGeneralizedHarmonic.jl#57; TreeWaveGR fails a test that
+   fails without M26 too; TreeAMR's `HISTORY.md`, "Downstream checks").
+2. **The release.** TreeAMR comes from General now, without `[sources]`
+   entries for its branch; what remains is to merge, and to tag and
+   register 0.2.15. *Done when* it resolves from General beside TreeAMR
+   0.4.2.
+3. **The archive.** Erik archives the repository once the downstreams
+   no longer depend on it, or at TreeAMR 0.5 at the latest.
+

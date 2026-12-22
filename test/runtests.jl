@@ -1,90 +1,57 @@
-# The test suite (TreeAMR's TESTING.md has the rules; "Tests" in CODE.md
-# what is in which tier). With no arguments it runs the files of this
-# run's tier, `TREEIOHDF5_TEST_TIER` (`quick` unless set; `gate`, `full`),
-# split over as many processes as the core budget allows,
-# `TREE_TEST_CORES` (3 unless set), holding the machine-wide test lock.
-# With test file names as arguments it runs those, in this process:
-#
-#     julia --project=test test/runtests.jl checkpoint_tests partition_tests
-#
-# which is also how each process of the suite is started. `--plain` and
-# `--subprocesses` narrow the suite to the files that start no subprocess
-# of their own, or to the one that does (the MPI test): the two halves CI
-# runs as two jobs. `TREE_TEST_VERBOSE=1` prints every testset's time.
-#
-# The shared test code, `TreeTests`, comes from the TreeAMR this suite
-# tests against, which ships its `test/` directory.
+# The tests of the last release: TreeIOHDF5 re-exports TreeAMR's checkpoint
+# functions, the same bindings, so that an application that loads both
+# packages sees one of each and runs unchanged. The checkpoints' own tests
+# are TreeAMR's (its `test/checkpoint_*`), with the files this package wrote.
 
 using Test
 using TreeAMR
+using TreeIOHDF5
 
-include(joinpath(pkgdir(TreeAMR), "test", "shared", "TreeTests.jl"))
-using .TreeTests
+const NAMES = (:save_checkpoint, :load_checkpoint, :write_plain, :read_plain,
+               :checkpoint_environment)
 
-const TIER = set_tier!("TreeIOHDF5")
-include("test_groups.jl")
-
-const VERBOSE = get(ENV, "TREE_TEST_VERBOSE", "") == "1"
-
-const START = time()
-const PASSED = Ref(false)
-
-const OPTIONS = filter(startswith("--"), ARGS)
-const NAMED = filter(!startswith("--"), ARGS)
-issubset(OPTIONS, ("--plain", "--subprocesses")) ||
-    throw(ArgumentError("the options are --plain (the files that start no subprocess) " *
-                        "and --subprocesses (the one that does); got " * join(OPTIONS, " ")))
-
-if isempty(NAMED)
-    # The suite: this process starts the others and waits for them.
-    const PLAN = suite_plan(filter(f -> f.spawns ? !("--plain" in OPTIONS) :
-                                        !("--subprocesses" in OPTIONS),
-                                   tier_files(TEST_FILES));
-                            spawning_cores=SPAWNING_CORES)
-    const NPROCESSES = suite_processes(PLAN)
-    @info "Running the $TIER tier of the tests in $(length(PLAN.groups)) process(es) " *
-          "of $(PLAN.threads) thread(s), on a budget of $(PLAN.budget) cores"
-    try
-        with_test_lock() do
-            @testset "TreeIOHDF5.jl" begin
-                @testset "Every test file is in a tier" begin
-                    # A file that `TEST_FILES` does not name runs in no
-                    # tier, and nothing else would notice.
-                    @test isempty(unlisted_test_files(TEST_FILES, @__DIR__))
-                end
-                run_suite(PLAN, @__FILE__)
-            end
+@testset "TreeIOHDF5" begin
+    @testset "Each name is TreeAMR's binding, and the extension is loaded" begin
+        # The failure: a function of TreeIOHDF5's own beside TreeAMR's,
+        # which `using TreeAMR, TreeIOHDF5` would report as a clash, or a
+        # package that loads without HDF5, whose functions would refuse.
+        for name in NAMES
+            @test getglobal(TreeIOHDF5, name) === getglobal(TreeAMR, name)
+            @test name in names(TreeIOHDF5)
         end
-        PASSED[] = true
-    finally
-        report_left_out(; files=left_out_files(TEST_FILES))
-        println("\nAt most $NPROCESSES test process(es) at a time.")
-        report_outcome("TreeIOHDF5", PASSED[], time() - START)
+        @test Base.get_extension(TreeAMR, :TreeAMRHDF5Ext) !== nothing
     end
-else
-    using Random
-    using TreeIOHDF5
 
-    foreach(include, TEST_HELPERS)
+    @testset "Loading both packages warns of no clash" begin
+        # The failure: two exports of one name, which Julia resolves to
+        # neither, with a warning, the first time the name is used.
+        code = """
+        using TreeAMR, TreeIOHDF5
+        print(save_checkpoint === TreeAMR.save_checkpoint)
+        """
+        out, err = IOBuffer(), IOBuffer()
+        cmd = `$(Base.julia_cmd()) --startup-file=no --project=$(Base.active_project()) -e $code`
+        run(pipeline(cmd; stdout=out, stderr=err))
+        @test String(take!(out)) == "true"
+        @test !occursin("WARNING", String(take!(err)))
+    end
 
-    const SELECTED = selected_test_files(TEST_FILES, NAMED)
-    @info "Running $(length(SELECTED)) test file(s) in the $TIER tier on " *
-          "$(Threads.nthreads()) thread(s)"
-
-    try
-        with_test_lock() do
-            @testset verbose = VERBOSE "TreeIOHDF5.jl" begin
-                for file in SELECTED
-                    timed(file) do
-                        include("$file.jl")
-                    end
-                end
-            end
-        end
-        PASSED[] = true
-    finally
-        report_times()
-        report_left_out()
-        report_outcome("TreeIOHDF5", PASSED[], time() - START)
+    @testset "A checkpoint round-trips through the re-exports" begin
+        forest = Forest((2, 2); N=4, periodic=(true, false))
+        refine!(forest, [forest.leaves[1]])
+        balance!(forest)
+        fs = FieldSet(forest, 1; G=1)
+        fill_by_coordinates!((x, v) -> x[1] / 8 - x[2] / 4, fs)
+        u = statevector(fs)
+        gather!(u, fs)
+        path = joinpath(mktempdir(), "shim.h5")
+        @test TreeIOHDF5.save_checkpoint(path, forest; fieldsets=("u" => (fs, u),),
+                                         application="Shim" => 1, data=(; t=0.5),
+                                         sync=false) == path
+        ck = TreeIOHDF5.load_checkpoint(path)
+        @test ck.forest.leaves == forest.leaves
+        @test ck.fieldsets["u"].state == u
+        @test ck.data == (; t=0.5)
+        @test ck.provenance.treeiohdf5_version === nothing
     end
 end
